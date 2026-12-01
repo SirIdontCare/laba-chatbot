@@ -78,9 +78,12 @@ try {
   process.exit(1);
 }
 
+if (body?.podsumowanie) {
+  const p = body.podsumowanie;
+  console.log(`Wyzwalacz: ${p.wyzwalacz} | status: ${p.status} | godzina: ${p.godzina}` + (p.komunikat ? `\n${p.komunikat}` : ""));
+}
 if (body?.briefing) {
-  console.log(`Zapisano briefing nr ${body.briefing.id} (${body.briefing.created_at}), status: ${body.briefing.status}, ` +
-    `wyzwalacz: ${body.briefing.trigger_type}.\n`);
+  console.log(`Briefing nr ${body.briefing.id}.\n`);
   console.log(body.briefing.content);
   if (body.briefing.status === "błąd") process.exit(1);
 } else {

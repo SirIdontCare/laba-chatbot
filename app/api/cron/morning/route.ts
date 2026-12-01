@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { createBriefing, type BriefingErrorCode } from "../../../../lib/briefing";
+import { createBriefing, warsawLabel, type BriefingErrorCode } from "../../../../lib/briefing";
 
 // Endpoint dla automatu (Vercel Cron): nie ma zalogowanej osoby, więc zamiast sesji
 // sprawdzamy sekret z nagłówka Authorization. Odmowa (401) zapada, zanim cokolwiek pobierzemy
@@ -19,7 +19,7 @@ function sameSecret(received: string, expected: string) {
 }
 
 const STATUS: Record<BriefingErrorCode, number> = {
-  configuration: 500, model: 502, save: 500, interrupted: 503,
+  configuration: 500, lookup: 500, model: 502, save: 500, interrupted: 503,
 };
 
 export async function GET(request: Request) {
@@ -33,11 +33,28 @@ export async function GET(request: Request) {
   // lub briefing:prod) zapisujemy wyzwalacz „ręcznie”.
   const trigger = request.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
   const result = await createBriefing(trigger, request.signal);
+  const now = new Date().toISOString();
   if (!result.ok) {
-    return Response.json({ error: { code: result.code, message: result.message } },
+    const podsumowanie = { wyzwalacz: trigger, status: "nie utworzono", godzina: warsawLabel(now), godzinaUtc: now,
+      blad: result.code };
+    console.log(`[briefing] ${JSON.stringify(podsumowanie)}`);
+    return Response.json({ ok: false, podsumowanie, error: { code: result.code, message: result.message } },
       { status: STATUS[result.code], headers: NO_STORE });
   }
+
+  const { briefing, existing } = result;
+  // Krótkie podsumowanie na początku odpowiedzi i w logach funkcji na Vercel. Bez sekretów i bez treści.
+  const podsumowanie = {
+    wyzwalacz: briefing.trigger_type,
+    status: briefing.status,
+    godzina: warsawLabel(briefing.created_at),
+    godzinaUtc: new Date(briefing.created_at).toISOString(),
+    id: briefing.id,
+    ...(existing ? { komunikat: "Dzisiejszy briefing z harmonogramu już istnieje. Nie utworzono drugiego." } : {}),
+  };
+  console.log(`[briefing] ${JSON.stringify(podsumowanie)}`);
   // Status „błąd” (żadne źródło nie odpowiedziało) jest zapisany w bazie, ale automat dostaje 502.
-  const failed = result.briefing.status === "błąd";
-  return Response.json({ ok: !failed, briefing: result.briefing }, { status: failed ? 502 : 200, headers: NO_STORE });
+  const failed = briefing.status === "błąd";
+  return Response.json({ ok: !failed, juzIstnial: existing, podsumowanie, briefing },
+    { status: failed ? 502 : 200, headers: NO_STORE });
 }
