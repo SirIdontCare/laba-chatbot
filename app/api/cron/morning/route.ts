@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { hasAutomationSecret, unauthorizedResponse } from "../../../../lib/automation-auth";
 import { createBriefing, warsawLabel, type BriefingErrorCode } from "../../../../lib/briefing";
 
 // Endpoint dla automatu (Vercel Cron): nie ma zalogowanej osoby, więc zamiast sesji
@@ -12,22 +12,12 @@ export const maxDuration = 120;
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
-// Porównanie w stałym czasie: skróty mają zawsze tę samą długość.
-function sameSecret(received: string, expected: string) {
-  const digest = (value: string) => createHash("sha256").update(value).digest();
-  return timingSafeEqual(digest(received), digest(expected));
-}
-
 const STATUS: Record<BriefingErrorCode, number> = {
   configuration: 500, lookup: 500, model: 502, save: 500, interrupted: 503,
 };
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET?.trim();
-  const header = request.headers.get("authorization") ?? "";
-  if (!secret || !sameSecret(header, `Bearer ${secret}`)) {
-    return Response.json({ error: { code: "unauthorized", message: "Brak dostępu." } }, { status: 401, headers: NO_STORE });
-  }
+  if (!hasAutomationSecret(request, "CRON_SECRET")) return unauthorizedResponse();
 
   // Vercel Cron dodaje nagłówek x-vercel-cron-schedule. Bez niego (np. npm run briefing:test
   // lub briefing:prod) zapisujemy wyzwalacz „ręcznie”.

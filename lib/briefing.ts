@@ -7,6 +7,7 @@ import { fetchNews, type NewsItem, type NewsResult } from "./news-feed";
 import { briefingModelId } from "./model";
 import { briefingsTable } from "./supabase-admin";
 import { warsawTime } from "./chat-tools";
+import type { SignedInUser } from "./supabase-server";
 
 // Temat prasówki: zmień tutaj, a briefing i adres kanału RSS zmienią się razem.
 export const BRIEFING_NEWS_TOPIC = "sztuczna inteligencja w małych firmach";
@@ -295,4 +296,18 @@ export async function createBriefing(trigger: BriefingTrigger, signal?: AbortSig
     braki: missing,
     podsumowanie: { model, tekst: summary, utworzonoAt: new Date().toISOString() },
   } });
+}
+
+// Lista na stronę /briefings: najwyżej 20 ostatnich raportów, od najnowszych.
+// Raporty są wspólne, a tabelę czytamy kluczem secret, dlatego funkcja wymaga
+// zweryfikowanej osoby (SignedInUser z currentUser()). Bez niej nie da się jej wywołać.
+export const BRIEFINGS_PAGE_LIMIT = 20;
+export async function listRecentBriefings(_verifiedUser: SignedInUser): Promise<BriefingRow[]> {
+  const db = briefingsTable();
+  if (!db.ok) throw new Error(`Brak konfiguracji na serwerze: ustaw ${db.missing.join(", ")}.`);
+  const { data, error } = await db.table().select(COLUMNS)
+    .order("created_at", { ascending: false }).order("id", { ascending: false })
+    .limit(BRIEFINGS_PAGE_LIMIT);
+  if (error || !data) throw new Error("Nie udało się wczytać briefingów.");
+  return data as BriefingRow[];
 }
