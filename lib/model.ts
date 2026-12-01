@@ -7,6 +7,11 @@ export function chatModelId(): string | undefined {
   return process.env.OPENROUTER_MODEL?.trim() || undefined;
 }
 
+// Model porannego briefingu: OPENROUTER_BRIEFING_MODEL, a gdy jej nie ma, model czatu.
+export function briefingModelId(): string | undefined {
+  return process.env.OPENROUTER_BRIEFING_MODEL?.trim() || chatModelId();
+}
+
 // Model embeddingów dla bazy wiedzy (RAG): nazwa w zmiennej OPENROUTER_EMBEDDING_MODEL.
 // Ten sam model służy do zapisu dokumentów (embedMany) i do pytań (embed).
 // Sprawdzone 2026-11-19: openai/text-embedding-3-small zwraca wektor o długości 1536,

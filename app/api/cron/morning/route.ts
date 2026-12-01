@@ -1,0 +1,40 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { createBriefing, type BriefingErrorCode } from "../../../../lib/briefing";
+
+// Endpoint dla automatu (Vercel Cron): nie ma zalogowanej osoby, więc zamiast sesji
+// sprawdzamy sekret z nagłówka Authorization. Odmowa (401) zapada, zanim cokolwiek pobierzemy
+// albo wywołamy model.
+// Route Handlery w tej wersji Next nie są cache'owane domyślnie, a odczyt request.headers
+// i tak wymusza wykonanie przy każdym żądaniu; force-dynamic zapisuje to wprost.
+export const dynamic = "force-dynamic";
+// Jak w innych endpointach, które wywołują model.
+export const maxDuration = 120;
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+// Porównanie w stałym czasie: skróty mają zawsze tę samą długość.
+function sameSecret(received: string, expected: string) {
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(received), digest(expected));
+}
+
+const STATUS: Record<BriefingErrorCode, number> = {
+  configuration: 500, model: 502, save: 500, interrupted: 503,
+};
+
+export async function GET(request: Request) {
+  const secret = process.env.CRON_SECRET?.trim();
+  const header = request.headers.get("authorization") ?? "";
+  if (!secret || !sameSecret(header, `Bearer ${secret}`)) {
+    return Response.json({ error: { code: "unauthorized", message: "Brak dostępu." } }, { status: 401, headers: NO_STORE });
+  }
+
+  const result = await createBriefing("cron", request.signal);
+  if (!result.ok) {
+    return Response.json({ error: { code: result.code, message: result.message } },
+      { status: STATUS[result.code], headers: NO_STORE });
+  }
+  // Status „błąd” (żadne źródło nie odpowiedziało) jest zapisany w bazie, ale automat dostaje 502.
+  const failed = result.briefing.status === "błąd";
+  return Response.json({ ok: !failed, briefing: result.briefing }, { status: failed ? 502 : 200, headers: NO_STORE });
+}
