@@ -29,7 +29,10 @@ export async function GET(request: Request) {
     return Response.json({ error: { code: "unauthorized", message: "Brak dostępu." } }, { status: 401, headers: NO_STORE });
   }
 
-  const result = await createBriefing("cron", request.signal);
+  // Vercel Cron dodaje nagłówek x-vercel-cron-schedule. Bez niego (np. npm run briefing:test
+  // lub briefing:prod) zapisujemy wyzwalacz „ręcznie”.
+  const trigger = request.headers.has("x-vercel-cron-schedule") ? "cron" : "ręcznie";
+  const result = await createBriefing(trigger, request.signal);
   if (!result.ok) {
     return Response.json({ error: { code: result.code, message: result.message } },
       { status: STATUS[result.code], headers: NO_STORE });
