@@ -62,6 +62,24 @@ function Typed({ text, start, step }: { text: string; start: number; step: numbe
 
 const wordCount = (text: string) => text.split(" ").length;
 
+// Nagłówek sekcji: słowa wchodzą po kolei przy przewijaniu (CSS, oś czasu nagłówka).
+// Czytnik ekranu dostaje cały nagłówek jednym kawałkiem.
+function Words({ text }: { text: string }) {
+  return (
+    <>
+      <span className={styles.srOnly}>{text}</span>
+      <span aria-hidden="true">
+        {text.split(" ").map((word, index) => (
+          <Fragment key={index}>
+            {index > 0 && " "}
+            <span className={styles.titleWord}>{word}</span>
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
+}
+
 function SkillIcon({ name }: { name: (typeof SKILLS)[number]["icon"] }) {
   const common = { width: 26, height: 26, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
     strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
@@ -77,9 +95,13 @@ export default function Landing() {
   const answerStart = questionStart + wordCount(EXAMPLE_QUESTION) * questionStep + 0.7;
   const answerStep = 0.04;
   let answerOffset = wordCount(ANSWER_INTRO);
+  // Gdy odpowiedź się dopisze, strzałka przycisku lekko drga dwa razy i prowadzi wzrok do przycisku.
+  const answerWords = ANSWER_STEPS.reduce((sum, line) => sum + wordCount(line), wordCount(ANSWER_INTRO));
+  const answerEnd = answerStart + answerWords * answerStep + 0.6;
 
   return (
     <div className={styles.page}>
+      <div className={styles.progress} aria-hidden="true" />
       <header className={styles.topbar}>
         <Link href="/" className={styles.brand}>
           <span className={styles.brandMark} aria-hidden="true">✳</span>
@@ -90,11 +112,14 @@ export default function Landing() {
 
       <main>
         <section className={styles.hero} aria-labelledby="hero-title">
+          <span className={styles.heroGlow} aria-hidden="true" />
           <div className={styles.heroText}>
             <p className={styles.eyebrow}>NAUKA TWORZENIA Z AI</p>
             <h1 id="hero-title" className={styles.title}>Zbuduj własną aplikację z&nbsp;AI. Samodzielnie.</h1>
             <p className={styles.lead}>Opisz swój pomysł. Agent rozpisze plan krok po kroku i odpowie na pytania, które pojawią się po drodze.</p>
-            <Link href={SIGNUP_PATH} className={styles.cta}>Zacznij za darmo <span aria-hidden="true">→</span></Link>
+            <Link href={SIGNUP_PATH} className={styles.cta}>
+              Zacznij za darmo <span aria-hidden="true" className={styles.ctaArrow} style={{ animationDelay: `${answerEnd.toFixed(2)}s` }}>→</span>
+            </Link>
           </div>
 
           <figure className={styles.demo}>
@@ -118,7 +143,7 @@ export default function Landing() {
         </section>
 
         <section className={styles.section} aria-labelledby="problem-title">
-          <h2 id="problem-title" className={`${styles.heading} ${styles.revealUp}`}>Od pomysłu do działającej aplikacji</h2>
+          <h2 id="problem-title" className={`${styles.heading} ${styles.scrollTitle}`}><Words text="Od pomysłu do działającej aplikacji" /></h2>
           <div className={styles.compare}>
             <article className={`${styles.compareCard} ${styles.revealLeft}`}>
               <p className={styles.compareLabel}>Dziś</p>
@@ -132,7 +157,7 @@ export default function Landing() {
         </section>
 
         <section className={styles.section} aria-labelledby="skills-title">
-          <h2 id="skills-title" className={`${styles.heading} ${styles.revealUp}`}>Co potrafi agent</h2>
+          <h2 id="skills-title" className={`${styles.heading} ${styles.scrollTitle}`}><Words text="Co potrafi agent" /></h2>
           <ul className={styles.cards}>
             {SKILLS.map((skill) => (
               <li key={skill.title} className={styles.revealRise}>
@@ -147,7 +172,7 @@ export default function Landing() {
         </section>
 
         <section className={styles.section} aria-labelledby="steps-title">
-          <h2 id="steps-title" className={`${styles.heading} ${styles.revealUp}`}>Jak to działa</h2>
+          <h2 id="steps-title" className={`${styles.heading} ${styles.scrollTitle}`}><Words text="Jak to działa" /></h2>
           <ol className={styles.steps}>
             {STEPS.map((step) => (
               <li key={step.title} className={styles.revealSlide}>
@@ -161,7 +186,7 @@ export default function Landing() {
         </section>
 
         <section className={styles.section} aria-labelledby="audience-title">
-          <h2 id="audience-title" className={`${styles.heading} ${styles.revealUp}`}>Dla kogo</h2>
+          <h2 id="audience-title" className={`${styles.heading} ${styles.scrollTitle}`}><Words text="Dla kogo" /></h2>
           <ul className={styles.audience}>
             {AUDIENCE.map((item) => (
               <li key={item.title} className={styles.revealFade}>
@@ -175,7 +200,7 @@ export default function Landing() {
         </section>
 
         <section className={styles.section} aria-labelledby="faq-title">
-          <h2 id="faq-title" className={`${styles.heading} ${styles.revealUp}`}>Pytania i odpowiedzi</h2>
+          <h2 id="faq-title" className={`${styles.heading} ${styles.scrollTitle}`}><Words text="Pytania i odpowiedzi" /></h2>
           <dl className={styles.faq}>
             {FAQ.map((item) => (
               <div key={item.q} className={`${styles.faqItem} ${styles.revealDrop}`}>
@@ -187,7 +212,7 @@ export default function Landing() {
         </section>
 
         <section className={`${styles.final} ${styles.revealUp}`} aria-labelledby="final-title">
-          <h2 id="final-title" className={styles.finalTitle}>Zacznij od jednego pytania</h2>
+          <h2 id="final-title" className={`${styles.finalTitle} ${styles.scrollTitle} ${styles.scrollTitleEnd}`}><Words text="Zacznij od jednego pytania" /></h2>
           <p>Załóż konto i kliknij gotowy przykład.</p>
           <Link href={SIGNUP_PATH} className={styles.cta}>Zacznij za darmo <span aria-hidden="true">→</span></Link>
         </section>

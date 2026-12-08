@@ -1,12 +1,23 @@
 /* Strona powitalna (app/landing.tsx). Kolory: zmienne z :root w app/globals.css.
-   Ruch: tylko przesunięcie (translate/transform) i przezroczystość. Bez animacji, gdy
-   system prosi o ograniczenie ruchu; bez obsługi animacji przy przewijaniu wszystko jest od razu widoczne. */
+   Ruch opisuje sekcja „Ruch” na końcu pliku. */
 
 .page {
   --wrap: min(100% - 48px, 1120px);
   overflow-x: clip;
   min-height: 100dvh;
   font-size: 17px;
+}
+
+/* Pasek postępu czytania. Widać go tylko tam, gdzie działa animacja przy przewijaniu (sekcja „Ruch”). */
+.progress {
+  display: none;
+  position: fixed;
+  z-index: 10;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
+  translate: -100% 0;
+  pointer-events: none;
 }
 
 .srOnly {
@@ -88,9 +99,17 @@
   width: min(620px, 120vw);
   aspect-ratio: 1;
   /* closest-side: poświata wygasa w całości wewnątrz swojego pola, bez twardej krawędzi. */
-  background:
-    radial-gradient(circle closest-side at 45% 45%, var(--glow), transparent),
-    radial-gradient(circle closest-side at 70% 72%, var(--glow-warm), transparent);
+  background: radial-gradient(circle closest-side, var(--glow), transparent);
+  pointer-events: none;
+}
+.heroGlow {
+  position: absolute;
+  z-index: -1;
+  top: 30%;
+  right: -4%;
+  width: min(420px, 90vw);
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, var(--glow-warm), transparent);
   pointer-events: none;
 }
 .hero::after {
@@ -196,7 +215,8 @@
   color: var(--ink);
 }
 .bubbleAgent strong { color: var(--accent); }
-.word { display: inline-block; }
+.word,
+.titleWord { display: inline-block; }
 
 /* Sekcje */
 .section {
@@ -283,10 +303,20 @@
 }
 
 .audienceItem {
+  position: relative;
+  overflow: clip;
   height: 100%;
   padding: 6px 0 6px 20px;
-  border-left: 3px solid var(--accent);
   transition: transform .25s ease;
+}
+/* Linia z lewej; przy przewijaniu „rysuje się” z góry na dół (przesunięcie w ramce). */
+.audienceItem::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--accent);
 }
 .audienceItem p { color: var(--muted); }
 
@@ -364,15 +394,31 @@
   .compareCard { font-size: 17px; }
 }
 
-/* Ruch */
+/* Ruch
+   Zasady: animujemy tylko translate/transform i opacity. Przy ograniczonym ruchu w systemie
+   nic się nie rusza (blok no-preference poniżej i reguła w app/globals.css). Bez obsługi
+   animacji przy przewijaniu (np. Firefox) treść jest od razu widoczna, a pasek postępu ukryty.
+   Zakresy „cover …%” kończą ruch, gdy element jest mniej więcej na środku ekranu. Ostatnia
+   sekcja używa zakresu „entry”, który kończy się zawsze, gdy element cały wejdzie na ekran. */
 @keyframes rise { from { opacity: 0; translate: 0 24px; } }
 @keyframes word { from { opacity: 0; translate: 0 .45em; } }
-@keyframes from-below { from { opacity: 0; translate: 0 56px; } }
-@keyframes from-far-below { from { opacity: 0; translate: 0 96px; } }
-@keyframes from-left { from { opacity: 0; translate: -72px 0; } }
-@keyframes from-right { from { opacity: 0; translate: 72px 0; } }
-@keyframes fade { from { opacity: 0; translate: 0 14px; } }
-@keyframes drop { from { opacity: 0; translate: 0 -22px; } }
+@keyframes word-rise { from { opacity: 0; translate: 0 .7em; } }
+@keyframes progress { to { translate: 0 0; } }
+@keyframes drift-glow { to { translate: -9% 7%; } }
+@keyframes drift-warm { to { translate: 14% -12%; } }
+@keyframes drift-grid { to { translate: 24px -24px; } }
+@keyframes nudge { 50% { translate: 7px 0; } }
+@keyframes from-below { from { opacity: 0; translate: 0 90px; } }
+@keyframes from-far-below { from { opacity: 0; translate: 0 140px; } }
+@keyframes from-left { from { opacity: 0; translate: -22% 0; } }
+@keyframes from-right { from { opacity: 0; translate: 22% 0; } }
+@keyframes step-in { from { opacity: 0; translate: -18% 32px; } }
+@keyframes number-in { from { opacity: 0; translate: -36px 0; } }
+@keyframes icon-in { from { opacity: 0; translate: 0 28px; } }
+@keyframes fade { from { opacity: 0; translate: 0 36px; } }
+@keyframes draw-line { from { translate: 0 -101%; } }
+@keyframes drop { from { opacity: 0; translate: 0 -40px; } }
+@keyframes glow-rise { from { translate: 0 45%; } }
 
 @media (prefers-reduced-motion: no-preference) {
   /* Wejście góry strony: krótko, przycisk widać po niecałej sekundzie. */
@@ -382,24 +428,66 @@
   .heroText > :nth-child(4) { animation-delay: .24s; }
   .demo { animation: rise .8s cubic-bezier(.2, .8, .2, 1) .3s both; }
   .bubbleUser { animation: rise .45s ease-out .7s both; }
-  /* Opóźnienia rozmowy (bubbleAgent i każde słowo) są w stylu elementu w app/landing.tsx. */
+  /* Opóźnienia rozmowy (bubbleAgent, każde słowo i strzałka przycisku) są w stylu elementu w app/landing.tsx. */
   .bubbleAgent { animation: rise .5s ease-out both; }
   .word { animation: word .35s ease-out both; }
+  .ctaArrow { animation: nudge .9s ease-in-out 2; }
 
-  /* Sekcje wchodzą przy przewijaniu, każda trochę inaczej. Kończą ruch, zanim cały element wejdzie na ekran. */
+  /* Tło na górze powoli dryfuje: dwie poświaty w przeciwne strony i kropkowana siatka. Bez migania. */
+  .hero::before { animation: drift-glow 14s ease-in-out infinite alternate; }
+  .heroGlow { animation: drift-warm 11s ease-in-out infinite alternate; }
+  .hero::after { animation: drift-grid 18s ease-in-out infinite alternate; }
+
   @supports (animation-timeline: view()) {
-    .revealUp { animation: from-below ease-out both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
-    .revealLeft { animation: from-left ease-out both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
-    .revealRight { animation: from-right ease-out both; animation-timeline: view(); animation-range: entry 10% entry 100%; }
-    .revealRise { animation: from-far-below ease-out both; animation-timeline: view(); animation-range: entry 0% entry 80%; }
-    .revealRise:nth-child(2) { animation-range: entry 10% entry 90%; }
-    .revealRise:nth-child(3) { animation-range: entry 20% entry 100%; }
-    .revealSlide { animation: from-left ease-out both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
-    .revealSlide:nth-child(2) { animation-range: entry 15% entry 85%; }
-    .revealSlide:nth-child(3) { animation-range: entry 30% entry 100%; }
-    .revealFade { animation: fade ease-out both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
-    .revealFade:nth-child(2) { animation-range: entry 5% entry 95%; }
-    .revealFade:nth-child(3) { animation-range: entry 10% entry 100%; }
-    .revealDrop { animation: drop ease-out both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    /* Łagodny start i miękkie zakończenie: najwięcej ruchu wypada między dołem a środkiem ekranu. */
+    .page { --reveal-ease: cubic-bezier(.3, .55, .35, 1); }
+    .progress { display: block; animation: progress linear both; animation-timeline: scroll(root); }
+
+    /* Nagłówki sekcji: słowa wchodzą po kolei, zanim nagłówek dojdzie do środka ekranu. */
+    .scrollTitle { view-timeline: --title block; }
+    .titleWord { animation: word-rise var(--reveal-ease) both; animation-timeline: --title; animation-range: entry 0% cover 30%; }
+    .titleWord:nth-child(2) { animation-range: entry 10% cover 34%; }
+    .titleWord:nth-child(3) { animation-range: entry 20% cover 38%; }
+    .titleWord:nth-child(4) { animation-range: entry 30% cover 42%; }
+    .titleWord:nth-child(n + 5) { animation-range: entry 40% cover 46%; }
+    .scrollTitleEnd .titleWord { animation-range: entry 0% entry 60%; }
+    .scrollTitleEnd .titleWord:nth-child(2) { animation-range: entry 10% entry 70%; }
+    .scrollTitleEnd .titleWord:nth-child(3) { animation-range: entry 20% entry 80%; }
+    .scrollTitleEnd .titleWord:nth-child(n + 4) { animation-range: entry 30% entry 90%; }
+
+    /* Dziś / Z agentem: wjeżdżają z dwóch stron, druga karta chwilę później. */
+    .revealLeft { animation: from-left var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 5% cover 38%; }
+    .revealRight { animation: from-right var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 20% cover 44%; }
+
+    /* Co potrafi agent: karty wyskakują z dołu jedna po drugiej, ikona dojeżdża na końcu. */
+    .revealRise { view-timeline: --card block; animation: from-far-below var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .revealRise:nth-child(2) { animation-range: entry 12% cover 36%; }
+    .revealRise:nth-child(3) { animation-range: entry 24% cover 42%; }
+    .revealRise .cardIcon { animation: icon-in var(--reveal-ease) both; animation-timeline: --card; animation-range: entry 40% cover 34%; }
+    .revealRise:nth-child(2) .cardIcon { animation-range: entry 52% cover 40%; }
+    .revealRise:nth-child(3) .cardIcon { animation-range: entry 64% cover 46%; }
+
+    /* Jak to działa: kroki jak domino, z lewej i z dołu; numer dojeżdża po karcie. */
+    .revealSlide { view-timeline: --step block; animation: step-in var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .revealSlide:nth-child(2) { animation-range: entry 15% cover 37%; }
+    .revealSlide:nth-child(3) { animation-range: entry 30% cover 44%; }
+    .revealSlide .step::before { animation: number-in var(--reveal-ease) both; animation-timeline: --step; animation-range: entry 40% cover 34%; }
+    .revealSlide:nth-child(2) .step::before { animation-range: entry 55% cover 41%; }
+    .revealSlide:nth-child(3) .step::before { animation-range: entry 70% cover 48%; }
+
+    /* Dla kogo: tekst wypływa z dołu, a linia z lewej rysuje się z góry na dół. */
+    .revealFade { view-timeline: --aud block; animation: fade var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 0% cover 30%; }
+    .revealFade:nth-child(2) { animation-range: entry 10% cover 35%; }
+    .revealFade:nth-child(3) { animation-range: entry 20% cover 40%; }
+    .revealFade .audienceItem::before { animation: draw-line var(--reveal-ease) both; animation-timeline: --aud; animation-range: entry 30% cover 40%; }
+    .revealFade:nth-child(2) .audienceItem::before { animation-range: entry 40% cover 45%; }
+    .revealFade:nth-child(3) .audienceItem::before { animation-range: entry 50% cover 50%; }
+
+    /* Pytania: każde opada lekko z góry, gdy dochodzi do dolnej części ekranu. */
+    .revealDrop { animation: drop var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
+
+    /* Dół strony: sekcja wjeżdża z dołu, a poświata w środku wznosi się razem z przewijaniem. */
+    .revealUp { view-timeline: --final block; animation: from-below var(--reveal-ease) both; animation-timeline: view(); animation-range: entry 0% entry 90%; }
+    .final::before { animation: glow-rise linear both; animation-timeline: --final; animation-range: entry 0% entry 100%; }
   }
 }
