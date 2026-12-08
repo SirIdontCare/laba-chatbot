@@ -13,7 +13,7 @@ const TEST_AUTH_COOKIE = "sb-test-auth-token=valid";
 // Zapytania trafiają do globalnego fetch, który testy podstawiają.
 const USER_DB_URL = "https://user-db.test";
 const USER_DB_TOKEN = "test-user-access-token";
-const state = { stillSignedIn: true };
+const state = { stillSignedIn: true, rateLimit: null, rateLimitCalls: [], usageRecords: [], securityEvents: [] };
 
 function signedIn(request) {
   const cookies = (request.headers.get("cookie") ?? "").split(/;\s*/);
@@ -26,7 +26,45 @@ function testUser() {
   return { ...TEST_USER, db, stillSignedIn: async () => state.stillSignedIn };
 }
 
-function installFakeAuth() {
+// Limit zapytań (lib/rate-limit.ts) w tych testach jest podstawiony: domyślnie przepuszcza,
+// a fakeAuthState.rateLimit = { ok: false, ... } wymusza odmowę. Prawdziwy licznik na tabeli
+// api_usage sprawdzają tests/security.test.cjs i tests/rate-limit.test.cjs (installFakeAuth({ realRateLimit: true })).
+function installFakeRateLimit() {
+  const file = require.resolve("../lib/rate-limit.ts");
+  require.cache[file] = {
+    id: file, filename: file, loaded: true, children: [], paths: [],
+    exports: {
+      DEFAULT_RATE_LIMIT_PER_HOUR: 50,
+      DEFAULT_DAILY_TOKEN_LIMIT: 10000,
+      checkRateLimit: async (user, endpoint, model) => {
+        state.rateLimitCalls.push({ userId: user.id, endpoint, model });
+        return state.rateLimit ?? { ok: true, usageId: state.rateLimitCalls.length };
+      },
+      recordUsage: async (_user, grant, totals) => { state.usageRecords.push({ usageId: grant.usageId, ...totals }); },
+      runMetered: async (_user, _grant, work) => work(),
+      rateLimitHeaders: (result) => ({ "Cache-Control": "no-store", ...(result.status === 429 ? { "Retry-After": String(result.retryAfterSeconds) } : {}) }),
+    },
+  };
+}
+
+// Zdarzenia bezpieczeństwa w tych testach trafiają do fakeAuthState.securityEvents zamiast do bazy.
+function installFakeSecurityEvents() {
+  const file = require.resolve("../lib/security-events.ts");
+  const kinds = { input: "odrzucone wejście", document: "odrzucony dokument", output: "zatrzymana odpowiedź",
+    hourly: "limit godzinowy", daily: "limit dzienny", access: "brak dostępu" };
+  require.cache[file] = {
+    id: file, filename: file, loaded: true, children: [], paths: [],
+    exports: {
+      SECURITY_EVENT_KINDS: kinds, LIMIT_EVENT_INTERVAL_MS: 600000,
+      logSecurityEvent: async (user, kind, reason) => { state.securityEvents.push({ userId: user?.id ?? null, kind, reason }); },
+    },
+  };
+}
+
+function installFakeAuth({ realRateLimit = false } = {}) {
+  // Testowa osoba jest administratorem bazy wiedzy, chyba że test ustawi ADMIN_EMAILS sam.
+  process.env.ADMIN_EMAILS ??= TEST_USER.email;
+  if (!realRateLimit) { installFakeRateLimit(); installFakeSecurityEvents(); }
   const file = require.resolve("../lib/supabase-server.ts");
   const user = testUser();
   require.cache[file] = {

@@ -6,11 +6,13 @@ import { loginErrorMessage } from "../../lib/auth-messages";
 import AuthForm from "./auth-form";
 
 export default async function LoginPage({ searchParams }: {
-  searchParams: Promise<{ error?: string; next?: string | string[] }>;
+  searchParams: Promise<{ error?: string; next?: string | string[]; mode?: string | string[] }>;
 }) {
   const params = await searchParams;
   // Tylko ścieżki wewnątrz aplikacji; wszystko inne kończy się powrotem na czat.
   const next = safeNextPath(params.next);
   if (await currentUser()) redirect(next ?? "/");
-  return <AuthForm configured={Boolean(supabaseAuthConfig())} initialError={loginErrorMessage(params.error)} next={next} />;
+  // ?mode=signup (przycisk „Zacznij za darmo” na stronie powitalnej) otwiera od razu zakładkę rejestracji.
+  return <AuthForm configured={Boolean(supabaseAuthConfig())} initialError={loginErrorMessage(params.error)} next={next}
+    initialMode={params.mode === "signup" ? "signup" : "login"} />;
 }

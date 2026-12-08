@@ -5,6 +5,7 @@ import { AUTH_MESSAGES } from "../../../lib/auth-messages";
 import { findMission } from "../../../lib/missions";
 import { runMission } from "../../../lib/mission-runner";
 import { saveMissionRun } from "../../../lib/mission-runs";
+import { checkRateLimit, rateLimitHeaders, runMetered } from "../../../lib/rate-limit";
 import { fieldInputError, layoutInputError, MISSION_ERRORS, missionInputSchema, type MissionErrorCode, type MissionRunSummary } from "../../../lib/mission-schema";
 
 export const maxDuration = 120;
@@ -22,6 +23,11 @@ export async function POST(request: Request) {
   const user = await requestUser(request);
   if (!user) return new Response(AUTH_MESSAGES.unauthorized, { status: 401 });
   if (!sameOrigin(request)) return new Response(AUTH_MESSAGES.origin, { status: 403 });
+  // Wspólny limit zapytań, przed walidacją danych misji.
+  const limit = await checkRateLimit(user, "/api/misje", process.env.OPENROUTER_MODEL?.trim() || null);
+  if (!limit.ok) {
+    return Response.json({ error: { code: limit.code, message: limit.message } }, { status: limit.status, headers: rateLimitHeaders(limit) });
+  }
 
   let body: unknown;
   try {
@@ -40,7 +46,7 @@ export async function POST(request: Request) {
   const layoutError = fieldInputError(mission.fields, values) ?? layoutInputError(mission.layout, values);
   if (layoutError) return missionFailure(layoutError, 400);
 
-  const outcome = await runMission(mission, values, request.signal);
+  const outcome = await runMetered(user, limit, () => runMission(mission, values, request.signal));
   if (!outcome.ok) return missionFailure(outcome.code, outcome.status, outcome.detail);
   const report = { result: outcome.result, sources: outcome.sources, completedAt: new Date().toISOString() };
   // Bez saveRuns wynik to tylko tekst na ekranie. Z saveRuns zapisujemy go w historii tej osoby

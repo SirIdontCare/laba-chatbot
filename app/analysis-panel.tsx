@@ -57,7 +57,10 @@ export default function AnalysisPanel({ leaving, onBusyChange }: {
       signal.throwIfAborted();
       if (!response.ok) {
         const code: unknown = body?.error?.code;
-        setError(isAnalysisErrorCode(code) ? ANALYSIS_ERRORS[code] : ANALYSIS_ERRORS.provider);
+        const message: unknown = body?.error?.message;
+        // Komunikat z serwera (np. limit zapytań z liczbą minut); bez niego tekst według kodu.
+        setError(typeof message === "string" && message.trim() ? message
+          : isAnalysisErrorCode(code) ? ANALYSIS_ERRORS[code] : ANALYSIS_ERRORS.provider);
         return;
       }
       const validated = analysisSchema.safeParse(body?.result);

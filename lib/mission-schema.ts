@@ -253,6 +253,8 @@ export function formatCompletedAt(iso: string) {
 }
 
 export const MISSION_ERRORS = {
+  rate_limit: "Wykorzystano limit zapytań na godzinę. Spróbuj ponownie później.",
+  rate_limit_unavailable: "Nie udało się sprawdzić limitu zapytań, więc zapytanie nie zostało wykonane. Spróbuj ponownie za chwilę.",
   unknown: "Nie ma takiej misji. Odśwież stronę i wybierz misję z listy.",
   input: "Uzupełnij pola formularza (sprawdź limit znaków przy każdym polu).",
   lines: "Dane są puste albo za krótkie. Wklej notatki ze spotkania: co najmniej 2 linie, np. kto co ustalił i co jest do zrobienia.",

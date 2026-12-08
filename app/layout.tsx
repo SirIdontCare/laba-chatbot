@@ -4,8 +4,8 @@ import "./globals.css";
 import SessionGuard from "./session-guard";
 
 export const metadata: Metadata = {
-  title: "Mój chatbot",
-  description: "Mój pierwszy chatbot na kursie LABA.",
+  title: "LABA Super Agent",
+  description: "Agent AI, który krok po kroku pomaga zbudować własną aplikację.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

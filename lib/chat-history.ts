@@ -1,4 +1,5 @@
 import "server-only";
+import { meterUsage } from "./usage-meter";
 import type { ChatMessage } from "./chat-message";
 import { imageToolOutputSchema, inspectionOutputSchema } from "./image-tool-schema";
 import type { SignedInUser } from "./supabase-server";
@@ -87,6 +88,7 @@ async function titleFirstTurn(
     prompt: JSON.stringify({ pytanie: question.slice(0, 3000), odpowiedz: answer.slice(0, 3000) }),
     maxOutputTokens: 80, maxRetries: 0, abortSignal: AbortSignal.timeout(8_000),
   });
+  meterUsage(result.usage, result.response.modelId);
   const title = result.text.trim().replace(/^["„”]+|["„”]+$/g, "");
   const words = title.split(/\s+/u);
   if (words.length < 3 || words.length > 5 || title.length > 100 || /[\r\n]/u.test(title)) return;

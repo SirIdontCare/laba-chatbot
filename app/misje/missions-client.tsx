@@ -217,6 +217,11 @@ export default function MissionsClient({ account, missions, runs: initialRuns, o
       if (!response.ok) {
         const code: unknown = body?.error?.code;
         const detail: unknown = body?.error?.detail;
+        // Limit zapytań: komunikat z serwera z liczbą minut do ponownej próby, bez szczegółów.
+        if ((code === "rate_limit" || code === "rate_limit_unavailable") && typeof body?.error?.message === "string") {
+          setError(body.error.message);
+          return;
+        }
         // Bez JSON-a odpowiedź nie pochodzi z misji (np. limit czasu serwera na hostingu).
         const message = isMissionErrorCode(code) ? MISSION_ERRORS[code]
           : response.status === 504 ? MISSION_ERRORS.timeout : MISSION_ERRORS.provider;

@@ -6,6 +6,16 @@
   --ink: light-dark(#1c302c, #e4eee8);
   --muted: light-dark(#596c66, #b1c2b8);
   --line: light-dark(#dce5e0, #3e5549);
+  /* Kolory strony powitalnej (app/landing.module.css). Pierwsze cztery to wartości już używane w aplikacji. */
+  --page: light-dark(#f5f7f4, #121c17);
+  --surface: light-dark(#ffffff, #19271f);
+  --on-accent: light-dark(#ffffff, #12251b);
+  --assistant-bubble: light-dark(#f1f5f2, #23352b);
+  --glow: light-dark(#bfe6d6, #1d4d3e);
+  --glow-warm: light-dark(#e6f0c8, #2c3f22);
+  --grid-dot: light-dark(#cbd9d1, #2b3f34);
+  --shadow: light-dark(#1c3a2f1a, #0000004d);
+  --cta-shadow: light-dark(#0f6b5c40, #80d8be26);
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: light-dark(#f5f7f4, #121c17); color: var(--ink); font-family: 'Segoe UI', Arial, sans-serif; font-size: 15px; line-height: 1.6; }
@@ -38,6 +48,9 @@ button:disabled:hover { background: light-dark(#e6ebe7, #2d3d33); border-color: 
 .empty-conversation > p:not(.eyebrow) { max-width: 340px; margin: 0; color: var(--muted); }
 .welcome-tags { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .welcome-tags span { padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; }
+.example-prompt { display: grid; justify-items: center; gap: 4px; margin-top: 28px; }
+.example-button { max-width: 440px; padding: 12px 18px; text-align: left; line-height: 1.5; transition: background .15s, border-color .15s, transform .15s; }
+.example-button:not(:disabled):active { transform: translateY(1px); }
 .message { width: fit-content; max-width: 85%; margin: 0 0 22px auto; padding: 16px 20px; border-radius: 18px 18px 5px 18px; background: var(--accent); color: light-dark(#ffffff, #12251b); overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.7; }
 .message strong { display: block; margin-bottom: 7px; font-size: 11px; letter-spacing: .4px; }
 .message--assistant { margin-left: 0; margin-right: auto; background: light-dark(#f1f5f2, #23352b); color: var(--ink); border-radius: 18px 18px 18px 5px; }

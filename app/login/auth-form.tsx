@@ -7,15 +7,17 @@ import ThemeToggle from "../theme-toggle";
 
 type Mode = "login" | "signup";
 
-export default function AuthForm({ configured, initialError, next }: {
+export default function AuthForm({ configured, initialError, next, initialMode = "login" }: {
   configured: boolean;
   // Komunikat po nieudanym potwierdzeniu e-maila albo logowaniu Google (z serwera).
   initialError: string;
   // Bezpieczna ścieżka tej aplikacji (sprawdzona na serwerze) albo null.
   next: string | null;
+  // Zakładka na start: rejestracja po przycisku „Zacznij za darmo”.
+  initialMode?: Mode;
 }) {
   const destination = next ?? "/";
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -92,7 +94,7 @@ export default function AuthForm({ configured, initialError, next }: {
     <main className="chat login">
       <header className="login-header"><span className="brand-mark" aria-hidden="true">✳</span><ThemeToggle /></header>
       <p className="eyebrow">TWOJA PRZESTRZEŃ AI</p>
-      <h1>Mój chatbot</h1>
+      <h1>LABA Super Agent</h1>
       <p className="login-description">Rozmawiaj, odkrywaj i twórz z pomocą AI.</p>
       <nav className="mode-switch auth-tabs" aria-label="Logowanie lub rejestracja">
         <button type="button" aria-pressed={!signup} onClick={() => switchMode("login")} disabled={busyAny}>Zaloguj się</button>

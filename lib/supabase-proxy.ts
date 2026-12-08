@@ -4,7 +4,10 @@ import { supabaseAuthConfig } from "./supabase-config";
 import { loginPath, safeNextPath } from "./redirect-target";
 
 // Strony dostępne bez logowania. /auth/confirm kończy potwierdzenie adresu e-mail.
-const isPublicPath = (path: string) => path === "/login" || path.startsWith("/auth/");
+// Sam adres / to strona powitalna (app/page.tsx pokazuje ją tylko niezalogowanym);
+// link do rozmowy /?chat=… nadal wymaga logowania.
+const isPublicPath = (path: string, search: URLSearchParams) =>
+  path === "/login" || path.startsWith("/auth/") || (path === "/" && !search.has("chat"));
 
 // `target` to ścieżka tej aplikacji, np. "/login?next=%2Fupload".
 function redirectWithSession(request: NextRequest, target: string, from: NextResponse) {
@@ -58,7 +61,7 @@ export async function updateSession(request: NextRequest) {
   // Endpointy API same zwracają 401, więc nie przekierowujemy ich na stronę logowania.
   if (path.startsWith("/api/")) return response;
   // Niezalogowany: zapamiętujemy, dokąd chciał wejść, i po zalogowaniu tam wracamy.
-  if (!signedIn && !isPublicPath(path)) {
+  if (!signedIn && !isPublicPath(path, request.nextUrl.searchParams)) {
     return redirectWithSession(request, loginPath(path + request.nextUrl.search), response);
   }
   if (signedIn && path === "/login") {

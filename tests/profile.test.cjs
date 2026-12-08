@@ -188,3 +188,46 @@ test("trzy preferencje: pytania o braki i zapis krótkich odpowiedzi w kontekśc
     { toolCallId: "no-question", messages: [] })).ok, false);
   assert.equal(table.writes.length, 3);
 });
+
+test("odpowiedź o miasto zapisuje się mimo formatowania pytania i dalszego ciągu wiadomości", async t => {
+  const table = profileTable(t);
+  const question = "W jakim mieście mieszkasz?";
+  let source = "";
+  let previous = "";
+  const tool = createProfileTool(testUser(), () => source, () => previous);
+  const save = (value, quote) => tool.execute({ preferences: { miasto: { value, quote } } }, { toolCallId: "city", messages: [] });
+  for (const [asked, reply, value, quote] of [
+    [`Oto prognoza.\n\n**${question}**`, "Kraków", "Kraków", "Kraków"],
+    [`Gotowe. ${question} 🙂`, "Gdańsk", "Gdańsk", "Gdańsk"],
+    [`Gotowe. ${question} Dzięki temu dopasuję podpowiedzi.`, "w Poznaniu", "Poznań", "w Poznaniu"],
+    [question, "Wrocław, a jaka jutro pogoda?", "Wrocław", "Wrocław"],
+    [question, "Łódź. Możesz polecić restaurację?", "Łódź", "Łódź"],
+  ]) {
+    previous = asked; source = reply;
+    assert.equal((await save(value, quote)).ok, true, reply);
+    assert.equal(table.row.preferences.miasto, value);
+  }
+  // Pierwszy fragment musi być odpowiedzią, nie pytaniem, odmową ani odłożeniem.
+  previous = question;
+  for (const reply of ["Kraków?", "Czy Kraków", "Nie powiem, Kraków", "Pomiń, Kraków", "Może Kraków"]) {
+    source = reply;
+    assert.equal((await save("Kraków", "Kraków")).ok, false, reply);
+  }
+  assert.equal(table.writes.length, 5);
+});
+
+test("o brakującą preferencję bot pyta najwyżej raz w rozmowie", () => {
+  const { profileFollowUp } = require("../lib/user-profile.ts");
+  const city = "W jakim mieście mieszkasz?";
+  const dish = "Jakie jest Twoje ulubione danie?";
+  const transport = "Jaki środek transportu preferujesz?";
+  assert.match(profileFollowUp({}, []), /pytaniem: W jakim mieście mieszkasz\?/);
+  // Pytanie o miasto padło już (pogrubione): następna odpowiedź pyta o kolejną preferencję.
+  const next = profileFollowUp({}, [`Proszę. **${city}**`]);
+  assert.doesNotMatch(next, /pytaniem: W jakim mieście/);
+  assert.match(next, /pytaniem: Jakie jest Twoje ulubione danie\?/);
+  const done = profileFollowUp({}, [city, dish, transport]);
+  assert.doesNotMatch(done, /pytaniem:/);
+  assert.match(done, /Nie pytaj o nie ponownie/);
+  assert.match(profileFollowUp({ miasto: "Kraków", ulubione_danie: "pierogi", preferowany_transport: "pociąg" }, []), /Nie pytaj/);
+});

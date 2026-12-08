@@ -7,23 +7,41 @@ import {
   type ImportStage,
 } from "../../../lib/knowledge-base";
 import type { UploadStreamEvent } from "../../../lib/upload-stream";
+import { isAdmin, NO_ACCESS_MESSAGE } from "../../../lib/admin";
+import { checkDocument } from "../../../lib/input-guard";
+import { checkRateLimit, rateLimitHeaders, runMetered } from "../../../lib/rate-limit";
+import { logSecurityEvent, SECURITY_EVENT_KINDS } from "../../../lib/security-events";
 
 // Weryfikacja użytkownika przed odczytem danych i przed bazą. Zwraca zalogowaną osobę albo odpowiedź z błędem.
+// Bazę wiedzy zmienia tylko administrator (ADMIN_EMAILS); pozostali dostają „Brak dostępu”.
 async function authorize(request: Request) {
   const user = await requestUser(request);
   if (!user) return { denied: new Response(AUTH_MESSAGES.unauthorized, { status: 401 }) };
   if (!sameOrigin(request)) return { denied: new Response(AUTH_MESSAGES.origin, { status: 403 }) };
+  if (!isAdmin(user)) {
+    await logSecurityEvent(user, SECURITY_EVENT_KINDS.access, `${request.method} /api/upload`);
+    return { denied: new Response(`${NO_ACCESS_MESSAGE}.`, { status: 403 }) };
+  }
   return { user };
 }
 
 export async function POST(request: Request) {
   const { user, denied } = await authorize(request);
   if (!user) return denied;
+  // Limit zapytań przed walidacją: odrzucony potem dokument też zużywa limit (embeddingi są płatne).
+  const limit = await checkRateLimit(user, "/api/upload", process.env.OPENROUTER_EMBEDDING_MODEL?.trim() || null);
+  if (!limit.ok) return new Response(limit.message, { status: limit.status, headers: rateLimitHeaders(limit) });
   let input;
   try { input = uploadSchema.safeParse(await request.json()); }
   catch { return new Response("Nieprawidłowe dane formularza.", { status: 400 }); }
   if (!input.success) {
     return new Response("Uzupełnij tytuł (do 200 znaków) i treść (do 20 000 znaków).", { status: 400 });
+  }
+  // Dokument z próbą manipulacji albo poleceniem dla asystenta AI nie jest zapisywany.
+  const check = checkDocument(input.data.title, input.data.content);
+  if (!check.ok) {
+    await logSecurityEvent(user, SECURITY_EVENT_KINDS.document, check.reason);
+    return new Response(check.message, { status: 400 });
   }
   let existing;
   try { existing = await findDocumentsByTitle(user, input.data.title); }
@@ -39,10 +57,11 @@ export async function POST(request: Request) {
       // Strumień NDJSON: zdarzenia "stage" po kolei, na końcu "done" albo "error" z etapem i komunikatem.
       const send = (event: UploadStreamEvent) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
       try {
-        const document = await saveDocument(user, data, {
+        // Tokeny embeddingów zapisujemy w wierszu api_usage tego wywołania.
+        const document = await runMetered(user, limit, () => saveDocument(user, data, {
           replaceIds: existing.map(doc => doc.id),
           onStage: next => { stage = next; send({ type: "stage", stage: next }); },
-        });
+        }));
         send({ type: "done", document });
       } catch (error) {
         send(error instanceof KnowledgeBaseError

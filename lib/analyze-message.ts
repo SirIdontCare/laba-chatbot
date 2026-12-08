@@ -1,4 +1,5 @@
 import "server-only";
+import { meterUsage } from "./usage-meter";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, generateText, NoObjectGeneratedError, Output } from "ai";
 import { z } from "zod";
@@ -82,6 +83,8 @@ export async function analyzeMessage({ message, apiKey, model, signal }: {
         } else if (finishReason !== "stop") responseFailure = "interrupted";
       },
     });
+    // Tokeny z informacji o użyciu AI SDK (result.usage: łącznie ze wszystkich kroków).
+    meterUsage(result.usage, result.response.modelId);
     abortSignal.throwIfAborted();
     if (responseFailure) throw new AnalysisError(responseFailure);
     const validated = analysisSchema.safeParse(result.output);

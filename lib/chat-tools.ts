@@ -22,6 +22,21 @@ export function warsawTime(now = new Date(), strefa = "Europe/Warsaw") {
   };
 }
 
+// Początek i koniec dnia `day` (YYYY-MM-DD) w Polsce, jako chwile w UTC.
+export function warsawDayRange(day: string) {
+  const zone = "Europe/Warsaw";
+  const start = (d: string) => {
+    for (const offset of ["+01:00", "+02:00"]) {
+      const t = new Date(`${d}T00:00:00${offset}`);
+      const local = warsawTime(t, zone);
+      if (local.data === d && local.godzina.startsWith("00:00")) return t;
+    }
+    throw new Error(`Nie można ustalić początku dnia ${d} w strefie ${zone}.`);
+  };
+  const next = new Date(Date.parse(`${day}T12:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return { from: start(day).toISOString(), to: start(next).toISOString() };
+}
+
 export const aktualnyCzas = tool({
   description: "Sprawdza bieżącą datę, dzień tygodnia i godzinę w wybranej strefie IANA (parametr strefa), domyślnie Europe/Warsaw. " +
     "Użyj przed wyszukiwaniem przy pytaniach o «ostatnio», «najnowsze», «co nowego», " +

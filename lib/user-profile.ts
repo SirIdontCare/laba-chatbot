@@ -5,16 +5,33 @@ import type { SignedInUser } from "./supabase-server";
 import { toolFailure } from "./tool-result";
 import { PROFILE_PREFERENCES } from "./profile-preferences";
 
-export function profileFollowUp(preferences: Record<string, unknown>) {
+// Tekst bez formatowania Markdown: model często pogrubia pytanie albo dodaje emoji.
+function plainText(text: string) {
+  return normalized(text).replace(/[*_`#>~]/gu, "");
+}
+
+function askedIn(assistantText: string, question: string) {
+  return plainText(assistantText).includes(plainText(question));
+}
+
+// earlierAnswers: teksty wcześniejszych odpowiedzi asystenta w tej rozmowie. O każdą
+// preferencję pytamy najwyżej raz na rozmowę: brak odpowiedzi albo odmowa nie powoduje
+// powtarzania tego samego pytania w każdej kolejnej odpowiedzi.
+export function profileFollowUp(preferences: Record<string, unknown>, earlierAnswers: string[] = []) {
   const missing = PROFILE_PREFERENCES.filter(item =>
     typeof preferences[item.key] !== "string" || !(preferences[item.key] as string).trim());
-  return missing.length
-    ? "\nBrakujące preferencje: " + missing.map(item => item.key).join(", ") +
-      "\nOdpowiedz na bieżące zadanie i na końcu dopytaj o jedną brakującą preferencję. " +
-      "Użyj dokładnie pytania: " + missing[0].question +
-      " Jeśli użytkownik już podał tę informację w bieżącej wiadomości, zapisz ją i pytaj o następną brakującą. " +
-      "Uszanuj odmowę lub odłożenie pytań, nie blokuj zadania."
-    : "\nWszystkie trzy preferencje są znane. Nie pytaj o nie ponownie.";
+  if (!missing.length) return "\nWszystkie trzy preferencje są znane. Nie pytaj o nie ponownie.";
+  const next = missing.find(item => !earlierAnswers.some(text => askedIn(text, item.question)));
+  const known = "\nBrakujące preferencje: " + missing.map(item => item.key).join(", ");
+  if (!next) {
+    return known + "\nW tej rozmowie już pytałeś o brakujące preferencje. Nie pytaj o nie ponownie, " +
+      "chyba że użytkownik sam do nich wróci.";
+  }
+  return known +
+    "\nOdpowiedz na bieżące zadanie i na końcu dopytaj o jedną brakującą preferencję. " +
+    "Zakończ odpowiedź dokładnie pytaniem: " + next.question +
+    " Jeśli użytkownik już podał tę informację w bieżącej wiadomości, zapisz ją i nie pytaj o nią. " +
+    "Uszanuj odmowę lub odłożenie pytań, nie blokuj zadania.";
 }
 
 const fact = z.strictObject({
@@ -28,7 +45,8 @@ const inputSchema = z.strictObject({
     .describe("Niesensytywne fakty jako pary nazwa–wartość, np. miasto, ulubione_jedzenie, styl_odpowiedzi, hobby."),
 });
 const unsafe = /hasł|password|sekret|secret|api.?key|klucz|token|pesel|iban|\b\d{7,}\b|chorob|diagnoz|zdrow|seks|relig|polity|orientac|niepełnospraw|rasow|etnicz|karta kredyt|adres zamieszkania|sk-[\w-]+/iu;
-const uncertain = /żart|zart|gdyby|może|moze|planuj|chciał|chcial|zamierz|udawaj|wyobraź|załóż|hipotetycz|chyba|prawdopodob/iu;
+// „może” tylko jako osobne słowo: „Możesz polecić…?” to prośba, nie niepewność.
+const uncertain = /żart|zart|gdyby|(?<!\p{L})(?:może|moze)(?!\p{L})|planuj|chciał|chcial|zamierz|udawaj|wyobraź|załóż|hipotetycz|chyba|prawdopodob/iu;
 
 function normalized(text: string) {
   return text.normalize("NFKC").toLocaleLowerCase("pl").replace(/\s+/gu, " ").trim();
@@ -172,12 +190,18 @@ export function createProfileTool(
       const source = currentMessage();
       const entries = Object.entries(input.preferences ?? {});
       const facts = [...entries.map(([, value]) => value), ...(input.name ? [input.name] : [])];
+      // Krótka odpowiedź na pytanie o preferencję z poprzedniej wiadomości asystenta. Pytanie może
+      // być pogrubione albo mieć dopisek, a odpowiedź może mieć dalszy ciąg („Kraków, a jaka
+      // jest pogoda?”): liczy się tylko pierwszy fragment wiadomości, do pierwszego znaku
+      // interpunkcji, i on sam nie może być pytaniem, odmową ani cytatem.
       const replyToQuestion = (key: string, quote: string) => {
         const field = PROFILE_PREFERENCES.find(item => item.key === key);
-        return !!field && normalized(previousAssistant()).endsWith(normalized(field.question)) &&
-          source.length <= 150 && !/[?„”«»"]/u.test(source) &&
-          !/\b(?:nie|odmawiam|później|pozniej|potem|pomiń|pomin)\b/iu.test(source) &&
-          normalized(source).includes(normalized(quote));
+        const [, answer = "", end = ""] = source.trim().match(/^([^.,;!?\n]*)([.,;!?\n]|$)/u) ?? [];
+        return !!field && askedIn(previousAssistant(), field.question) &&
+          source.length <= 500 && answer.trim().length > 0 && answer.length <= 80 && end !== "?" &&
+          !/[„”«»"]/u.test(answer) &&
+          !/(?<!\p{L})(?:nie|czy|odmawiam|później|pozniej|potem|pomiń|pomin)(?!\p{L})/iu.test(answer) &&
+          normalized(answer).includes(normalized(quote));
       };
       if (!facts.length || entries.length > 10 || entries.some(([key]) => unsafe.test(key) || ["__proto__", "constructor", "prototype", "name"].includes(key)) ||
           unsafe.test(source) || uncertain.test(source) ||

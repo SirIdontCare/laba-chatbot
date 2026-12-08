@@ -216,15 +216,17 @@ test("proxy: niezalogowany trafia na /login z adresem powrotu, API i logowanie p
   const { cookie } = signIn(alice);
   const visit = (path, withCookie = "") => updateSession(new NextRequest(origin + path, { headers: withCookie ? { cookie: withCookie } : {} }));
   const chatPath = "/?chat=3f2504e0-4f89-41d3-9a0c-0305e82c3301";
-  for (const [path, next] of [["/", null], ["/history", "/history"], ["/profile", "/profile"], ["/upload", "/upload"],
-    ["/dashboard", "/dashboard"], [chatPath, chatPath]]) {
+  for (const [path, next] of [["/history", "/history"], ["/profile", "/profile"], ["/upload", "/upload"],
+    ["/dashboard", "/dashboard"], ["/misje", "/misje"], ["/briefings", "/briefings"], ["/email-triage", "/email-triage"],
+    ["/admin/security", "/admin/security"], [chatPath, chatPath]]) {
     const response = await visit(path);
     assert.equal(response.status, 307, path);
     const location = new URL(response.headers.get("location"));
     assert.equal(location.pathname, "/login", path);
     assert.equal(location.searchParams.get("next"), next, path);
   }
-  for (const path of ["/login", "/auth/confirm", "/api/agent"]) {
+  // Sam adres / to strona powitalna: proxy przepuszcza, a app/page.tsx pokazuje ją tylko niezalogowanym.
+  for (const path of ["/", "/?new=1", "/login", "/auth/confirm", "/api/agent"]) {
     assert.equal((await visit(path)).headers.get("x-middleware-next"), "1", path);
   }
   assert.equal((await visit("/history", cookie)).headers.get("x-middleware-next"), "1");

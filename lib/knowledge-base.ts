@@ -1,4 +1,5 @@
 import "server-only";
+import { meterUsage } from "./usage-meter";
 import { embedMany } from "ai";
 import { z } from "zod";
 import { splitIntoChunks } from "./chunking";
@@ -99,7 +100,9 @@ export async function saveDocument(owner: KnowledgeOwner, input: UploadInput, { 
     .filter(chunk => !replaceIds.includes(chunk.document_id));
   let embeddings: number[][];
   try {
-    ({ embeddings } = await embedMany({ model, values: [...chunks, ...stale.map(chunk => chunk.content)] }));
+    const result = await embedMany({ model, values: [...chunks, ...stale.map(chunk => chunk.content)] });
+    embeddings = result.embeddings;
+    meterUsage(result.usage, process.env.OPENROUTER_EMBEDDING_MODEL?.trim());
   } catch {
     throw new KnowledgeBaseError(KB_MESSAGES.embeddings + keep, "embed");
   }

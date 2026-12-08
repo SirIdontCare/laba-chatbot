@@ -1,4 +1,5 @@
 import "server-only";
+import { meterUsage } from "./usage-meter";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, generateText, isStepCount, NoObjectGeneratedError, Output } from "ai";
 import { z } from "zod";
@@ -87,6 +88,7 @@ async function structured<T>({ openrouter, model, signal }: Context, schema: z.Z
       if (finishReason === "content-filter" || hasRefusal(response.body)) refused = true;
     },
   });
+  meterUsage(result.usage, result.response.modelId);
   if (refused) throw new MissionFailure("refused", 502);
   if (result.finishReason !== "stop") throw new MissionFailure("interrupted", 502);
   return result.output;
@@ -112,6 +114,7 @@ async function research(mission: Mission, subject: string, input: Record<string,
       abortSignal: ctx.signal,
       maxRetries: 0,
     });
+    meterUsage(result.usage, result.response.modelId);
     return { subject, notes: result.text.trim().slice(0, 6_000), sources: searchSources(result.steps, group, limit), failed: false };
   } catch (error) {
     if (ctx.signal.aborted) throw error;

@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { loginPath } from "../../lib/redirect-target";
 import { currentUser } from "../../lib/supabase-server";
 import { listDocuments } from "../../lib/knowledge-base";
+import { isAdmin, NO_ACCESS_MESSAGE } from "../../lib/admin";
+import { logSecurityEvent, SECURITY_EVENT_KINDS } from "../../lib/security-events";
 import UserMenu from "../user-menu";
 import UploadForm from "./upload-form";
 import DeleteDocumentButton from "./delete-document-button";
@@ -17,6 +19,13 @@ export default async function UploadPage() {
   // Lista dokumentów dopiero po weryfikacji użytkownika.
   const user = await currentUser();
   if (!user) redirect(loginPath("/upload"));
+  // Dokumenty dodaje tylko administrator (ADMIN_EMAILS). Pozostali nie widzą formularza ani listy.
+  if (!isAdmin(user)) await logSecurityEvent(user, SECURITY_EVENT_KINDS.access, "/upload");
+  if (!isAdmin(user)) return <main className="chat">
+    <header className="chat-header"><h1>{NO_ACCESS_MESSAGE}</h1><UserMenu account={user.account} /></header>
+    <p>Dokumenty do bazy wiedzy może dodawać tylko administrator.</p>
+    <Link href="/">Wróć do czatu</Link>
+  </main>;
   let documents;
   try { documents = await listDocuments(user); } catch { documents = null; }
   const format = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });

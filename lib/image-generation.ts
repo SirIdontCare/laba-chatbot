@@ -4,6 +4,10 @@ import { generateImage, tool } from "ai";
 import { z } from "zod";
 import { IMAGE_MESSAGES, isPhotoType } from "./image-input";
 import { imageToolInputSchema, imageToolOutputSchema } from "./image-tool-schema";
+import { IMAGES_PER_TURN } from "./image-quota";
+
+// Model obrazów (płatny). Zapisywany też w api_usage przy każdej próbie generowania.
+export const IMAGE_MODEL_ID = "google/gemini-nano-banana-2.1";
 
 const modelResponseSchema = z.object({ model: z.string().trim().min(1).optional() });
 
@@ -13,7 +17,8 @@ export const generujObraz = tool({
     "Aby użyć rzeczywistego logo lub innego obrazu, przekaż jego wcześniej obejrzany URL " +
     "w referenceImageUrls. Sam opis tekstowy nie dołącza obrazu referencyjnego. " +
     "Obraz jest przekazywany do przeglądarki; po sukcesie dostaniesz tylko potwierdzenie. " +
-    "Nie wymyślaj linku do obrazu. Nie wywołuj ponownie po sukcesie, chyba że użytkownik prosi o kilka obrazów.",
+    "Nie wymyślaj linku do obrazu. Nie wywołuj ponownie po sukcesie, chyba że użytkownik prosi o kilka obrazów. " +
+    `W jednej odpowiedzi najwyżej ${IMAGES_PER_TURN} obrazy; konto ma też dzienny limit obrazów.`,
   inputSchema: imageToolInputSchema,
   outputSchema: imageToolOutputSchema,
   execute: async ({ prompt, referenceImageUrls }, { abortSignal, messages }) => {
@@ -52,7 +57,7 @@ export const generujObraz = tool({
       });
       const timeout = AbortSignal.timeout(110_000);
       const { image } = await generateImage({
-        model: openrouter.imageModel("google/gemini-nano-banana-2.1"),
+        model: openrouter.imageModel(IMAGE_MODEL_ID),
         prompt: referenceImageUrls?.length ? { text: prompt, images: referenceImageUrls } : prompt,
         maxRetries: 0,
         abortSignal: abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout,

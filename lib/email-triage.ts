@@ -1,4 +1,5 @@
 import "server-only";
+import { meterUsage } from "./usage-meter";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, generateText, NoObjectGeneratedError, Output } from "ai";
 import { AnalysisError, hasRefusal, requireStructuredOutput } from "./analyze-message";
@@ -125,6 +126,7 @@ async function triageOne(email: string, openrouter: ReturnType<typeof createOpen
         if (finishReason === "content-filter" || hasRefusal(response.body)) refused = true;
       },
     });
+    meterUsage(result.usage, result.response.modelId);
     if (abortSignal.aborted) return failure("interrupted");
     if (refused) return failure("refused");
     if (result.finishReason !== "stop") return failure("interrupted");

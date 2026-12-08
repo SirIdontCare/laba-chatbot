@@ -6,6 +6,10 @@ export const ANALYSIS_ERRORS = {
   invalid_output: "Odpowiedź modelu nie spełnia schematu analizy. Nie utworzono wyniku. Spróbuj ponownie lub przekaż wiadomość pracownikowi.",
   refused: "Model odmówił analizy lub dostawca zablokował odpowiedź. Nie utworzono wyniku. Przekaż wiadomość pracownikowi.",
   interrupted: "Analiza została przerwana lub odpowiedź nie została ukończona. Nie utworzono wyniku. Możesz spróbować ponownie.",
+  rejected: "Nie mogę przyjąć tej wiadomości, bo wygląda na próbę zmiany zasad asystenta albo prośbę o jego instrukcję. Sformułuj ją inaczej.",
+  blocked: "Nie mogę pokazać tej odpowiedzi",
+  rate_limit: "Wykorzystano limit zapytań na godzinę. Spróbuj ponownie później.",
+  rate_limit_unavailable: "Nie udało się sprawdzić limitu zapytań, więc zapytanie nie zostało wykonane. Spróbuj ponownie za chwilę.",
   provider: "Błąd dostawcy AI. Nie utworzono wyniku. Sprawdź połączenie, konfigurację OpenRouter, limity i dostępne środki, a następnie spróbuj ponownie.",
 } as const;
 

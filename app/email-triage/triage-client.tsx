@@ -128,7 +128,10 @@ export default function TriageClient({ account }: { account: AccountSummary }) {
       const body = await response.json();
       if (!response.ok) {
         const code: unknown = body?.error?.code;
-        setError(isTriageErrorCode(code) ? TRIAGE_ERRORS[code] : TRIAGE_ERRORS.provider);
+        const message: unknown = body?.error?.message;
+        // Limit zapytań: komunikat z serwera z liczbą minut do ponownej próby.
+        setError((code === "rate_limit" || code === "rate_limit_unavailable") && typeof message === "string" ? message
+          : isTriageErrorCode(code) ? TRIAGE_ERRORS[code] : TRIAGE_ERRORS.provider);
         return;
       }
       // Ponowne sprawdzenie pól także w przeglądarce, zanim cokolwiek pokażemy.

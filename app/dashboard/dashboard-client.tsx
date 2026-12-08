@@ -14,18 +14,21 @@ export default function DashboardClient({ account }: { account: AccountSummary }
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Limit zapytań: komunikat z serwera pokazujemy w miejscu podsumowania agenta.
+  const [limitMessage, setLimitMessage] = useState('');
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   async function load(event?: FormEvent) {
     event?.preventDefault();
     if (active.current) return;
     const controller = new AbortController(); active.current = controller;
-    setAttempted(true); setBusy(true); setError(''); setResult(undefined);
+    setAttempted(true); setBusy(true); setError(''); setLimitMessage(''); setResult(undefined);
     try {
       const response = await fetch('/api/dashboard', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ city: city.trim(), date, ...(compare ? { secondCity: secondCity.trim() } : {}) }), signal: controller.signal });
       if (response.status === 401) { window.location.replace('/'); return; }
       const body = await response.json();
+      if (body?.code === 'rate_limit' || body?.code === 'rate_limit_unavailable') { setLimitMessage(String(body.error)); return; }
       if (!response.ok) throw new Error(body.error);
       setResult({ cities: body.cities ?? [body], summary: body.summary });
     } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Nie udało się pobrać danych.'); }
@@ -44,7 +47,8 @@ export default function DashboardClient({ account }: { account: AccountSummary }
     <p className="image-hint">Prognoza obejmuje dziś i najbliższe 15 dni. Dopisz kraj lub region, jeśli nazwa miasta jest niejednoznaczna.</p>
     {error && <p className="error" role="alert">{error}</p>}
     {busy && <p role="status" className="status">Pobieram dane i przygotowuję podsumowanie…</p>}
-    {attempted && !result && <div className="travel-grid" aria-busy={busy}>{(compare ? ['Miasto 1', 'Miasto 2'] : ['Miasto']).flatMap((name) => ['Pogoda', 'Waluty', 'Święta', 'Wikipedia', 'Czas'].map((label) => `${name} · ${label}`)).map((title) => <article className="travel-card" key={title}>
+    {limitMessage && <section className="travel-summary"><p className="eyebrow">{compare ? 'REKOMENDACJA AGENTA' : 'PODSUMOWANIE AGENTA'}</p><p role="alert">{limitMessage}</p></section>}
+    {attempted && !result && !limitMessage && <div className="travel-grid" aria-busy={busy}>{(compare ? ['Miasto 1', 'Miasto 2'] : ['Miasto']).flatMap((name) => ['Pogoda', 'Waluty', 'Święta', 'Wikipedia', 'Czas'].map((label) => `${name} · ${label}`)).map((title) => <article className="travel-card" key={title}>
       <h2>{title}</h2><span className="card-status" role="status">{busy ? 'Ładuję…' : 'Brak danych'}</span>
       {!busy && <p>Brak danych — spróbuj odświeżyć</p>}
     </article>)}</div>}

@@ -17,6 +17,7 @@ import KnowledgeSources from "./knowledge-sources";
 import UserMenu from "./user-menu";
 import type { AccountSummary } from "../lib/account";
 import { loginPath } from "../lib/redirect-target";
+import { EXAMPLE_QUESTION } from "../lib/example-question";
 
 const transport = new DefaultChatTransport<ChatMessage>({
   api: "/api/agent",
@@ -39,6 +40,14 @@ function safeSourceUrl(url: string) {
   }
 }
 
+// Odmowa z serwera (np. walidacja wiadomości, limit zapytań): pokazujemy jej treść zamiast
+// ogólnego komunikatu. useChat przekazuje ją jako błąd ze statusCode i treścią odpowiedzi.
+function serverMessage(error: Error | undefined) {
+  if (!error || !("statusCode" in error) || typeof error.statusCode !== "number" || error.statusCode === 500) return undefined;
+  const text = "responseBody" in error && typeof error.responseBody === "string" ? error.responseBody.trim() : "";
+  return text && !text.startsWith("<") && text.length <= 500 ? text : undefined;
+}
+
 function readPhoto(file: File): Promise<FileUIPart> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -50,11 +59,13 @@ function readPhoto(file: File): Promise<FileUIPart> {
   });
 }
 
-export default function ChatClient({ initialChat, historyError, profileName, account }: {
+export default function ChatClient({ initialChat, historyError, profileName, account, isAdmin = false }: {
   initialChat: { id: string; messages: ChatMessage[] };
   historyError?: string;
   profileName?: string | null;
   account: AccountSummary;
+  // Linki „Baza wiedzy” i „Bezpieczeństwo” widzi tylko administrator (ADMIN_EMAILS, sprawdzane na serwerze).
+  isAdmin?: boolean;
 }) {
   const chatId = useRef(initialChat.id);
   useEffect(() => {
@@ -84,7 +95,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
   const waiting = agentWorking || readingPhoto || stopping;
   const imageInProgress = generating || messages.at(-1)?.parts.some((part) =>
     part.type === "tool-generujObraz" && (part.state === "input-streaming" || part.state === "input-available"));
-  const errorMessage = [...Object.values(CHAT_ERRORS), IMAGE_MESSAGES.invalidPhoto].find(
+  const errorMessage = serverMessage(error) ?? [...Object.values(CHAT_ERRORS), IMAGE_MESSAGES.invalidPhoto].find(
     (text) => text === error?.message,
   ) ?? CHAT_ERRORS.unavailable;
 
@@ -105,6 +116,18 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
     setPhoto(undefined);
     try {
       await sendMessage({ text, files }, { body: { chatId: chatId.current } });
+    } catch {
+      setImageError(CHAT_ERRORS.unavailable);
+    }
+  }
+
+  // Gotowy przykład z pustej rozmowy: ta sama droga co zwykła wiadomość (logowanie i limity na serwerze).
+  async function sendExample() {
+    if (waiting || leaving) return;
+    clearError();
+    setImageError("");
+    try {
+      await sendMessage({ text: EXAMPLE_QUESTION }, { body: { chatId: chatId.current } });
     } catch {
       setImageError(CHAT_ERRORS.unavailable);
     }
@@ -173,10 +196,10 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
       <header className="chat-header">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">✳</span>
-          <div><p className="eyebrow">TWOJA PRZESTRZEŃ AI</p><h1>Mój chatbot</h1>
+          <div><p className="eyebrow">TWOJA PRZESTRZEŃ AI</p><h1>LABA Super Agent</h1>
             <p className="header-description">Rozmawiaj, odkrywaj i twórz z pomocą AI.</p></div>
         </div>
-        <div className="header-actions"><a href="/profile">Profil</a><a href="/history">Historia</a><a href="/upload">Baza wiedzy</a><Link href="/email-triage">Triage</Link><Link href="/misje">Misje</Link><Link href="/briefings">Briefingi</Link><Link href="/dashboard">Podróże ↗</Link><ThemeToggle />
+        <div className="header-actions"><a href="/profile">Profil</a><a href="/history">Historia</a>{isAdmin && <a href="/upload">Baza wiedzy</a>}{isAdmin && <Link href="/admin/security">Bezpieczeństwo</Link>}<Link href="/email-triage">Triage</Link><Link href="/misje">Misje</Link><Link href="/briefings">Briefingi</Link><Link href="/dashboard">Podróże ↗</Link><ThemeToggle />
         <UserMenu account={account} onBeforeLogout={beforeLogout} onLeavingChange={setLeaving} /></div>
       </header>
       <nav className="mode-switch" aria-label="Tryb pracy">
@@ -197,6 +220,11 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
                 <h2>{profileName ? `Cześć, ${profileName}!` : "Cześć!"}</h2>
                 <p>{profileName ? "Od czego zaczynamy? Zadaj pytanie lub opisz zadanie." : "Jak mam się do Ciebie zwracać? Napisz też, w czym mogę pomóc."}</p>
                 <div className="welcome-tags" aria-hidden="true"><span>Rozmowa</span><span>Zdjęcia i obrazy</span><span>Źródła i narzędzia</span></div>
+                <div className="example-prompt">
+                  <p className="eyebrow" id="example-label">PRZYKŁAD DO KLIKNIĘCIA</p>
+                  <button type="button" className="secondary-button example-button" aria-describedby="example-label"
+                    onClick={() => void sendExample()} disabled={waiting || leaving}>{EXAMPLE_QUESTION}</button>
+                </div>
               </div>
             )}
             {messages.map((item) => {

@@ -55,6 +55,8 @@ export const triageRequestSchema = z.strictObject({
 });
 
 export const TRIAGE_ERRORS = {
+  rate_limit: "Wykorzystano limit zapytań na godzinę. Spróbuj ponownie później.",
+  rate_limit_unavailable: "Nie udało się sprawdzić limitu zapytań, więc zapytanie nie zostało wykonane. Spróbuj ponownie za chwilę.",
   input: "Wklej co najmniej jeden mail. Kilka maili oddziel linią zawierającą tylko trzy myślniki (---).",
   tooMany: `Naraz można posortować najwyżej ${TRIAGE_MAX_EMAILS} maili. Usuń nadmiarowe i spróbuj ponownie.`,
   tooLong: `Jeden z maili jest za długi (limit ${TRIAGE_MAX_EMAIL_CHARS.toLocaleString("pl-PL")} znaków). Skróć go i spróbuj ponownie.`,

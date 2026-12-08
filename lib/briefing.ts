@@ -6,7 +6,7 @@ import { fetchCurrency } from "./currency-tool";
 import { fetchNews, type NewsItem, type NewsResult } from "./news-feed";
 import { briefingModelId } from "./model";
 import { briefingsTable } from "./supabase-admin";
-import { warsawTime } from "./chat-tools";
+import { warsawDayRange, warsawTime } from "./chat-tools";
 import type { SignedInUser } from "./supabase-server";
 
 // Temat prasówki: zmień tutaj, a briefing i adres kanału RSS zmienią się razem.
@@ -59,19 +59,6 @@ export function warsawLabel(iso: string) {
 }
 const warsaw = (iso: string, withTime = false) => withTime ? warsawLabel(iso) : warsawTime(new Date(iso), ZONE).data;
 
-// Początek i koniec dnia `day` (YYYY-MM-DD) w Polsce, jako chwile w UTC.
-function warsawDayRange(day: string) {
-  const start = (d: string) => {
-    for (const offset of ["+01:00", "+02:00"]) {
-      const t = new Date(`${d}T00:00:00${offset}`);
-      const local = warsawTime(t, ZONE);
-      if (local.data === d && local.godzina.startsWith("00:00")) return t;
-    }
-    throw new Error(`Nie można ustalić początku dnia ${d} w strefie ${ZONE}.`);
-  };
-  const next = new Date(Date.parse(`${day}T12:00:00Z`) + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  return { from: start(day).toISOString(), to: start(next).toISOString() };
-}
 
 // ---------- Dane źródłowe: każde źródło osobno, ze swoim adresem, dniem danych i godziną pobrania ----------
 
