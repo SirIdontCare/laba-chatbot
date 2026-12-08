@@ -4,6 +4,7 @@ import type { SignedInUser } from "./supabase-server";
 import { warsawDayRange, warsawTime } from "./chat-tools";
 import { logSecurityEvent, SECURITY_EVENT_KINDS } from "./security-events";
 import { emptyUsage, runWithUsage, type UsageTotals } from "./usage-meter";
+import { isAccountBlocked } from "./account-block";
 
 // Dwa niezależne limity na zalogowaną osobę, sprawdzane w jednej funkcji przed wywołaniem modelu:
 // - godzinowy: najwyżej rateLimitPerHour() wierszy tej osoby w api_usage z ostatnich 60 minut;
@@ -14,6 +15,9 @@ import { emptyUsage, runWithUsage, type UsageTotals } from "./usage-meter";
 // więc odrzucone potem wiadomości i dokumenty też zużywają limit godzinowy.
 // Tabela ma RLS bez polityk: czytamy ją i zapisujemy kluczem secret (lib/supabase-admin.ts),
 // zawsze tylko wiersze zweryfikowanej osoby. Gdy licznika nie da się odczytać, odmawiamy.
+// Przed limitami sprawdzamy blokadę konta (ban w Supabase Auth, ustawiany w /admin/users):
+// zablokowane konto nie wywoła modelu od razu, a nie dopiero po wygaśnięciu tokenu.
+// Gdy stanu konta nie da się sprawdzić, też odmawiamy.
 
 export const DEFAULT_RATE_LIMIT_PER_HOUR = 50;
 export const DEFAULT_DAILY_TOKEN_LIMIT = 10_000;
@@ -54,13 +58,15 @@ export const RATE_LIMIT_MESSAGES = {
   daily: (limit: number, waitMs: number) =>
     `Dzienny limit ${limit.toLocaleString("pl-PL")} tokenów się skończył. Odnowi się o północy czasu polskiego (za ${waitText(waitMs)}).`,
   unavailable: "Nie udało się sprawdzić limitu zapytań, więc zapytanie nie zostało wykonane. Spróbuj ponownie za chwilę.",
+  blocked: "Twoje konto jest zablokowane przez administratora, więc zapytanie nie zostało wykonane.",
 } as const;
 
 // Zgoda na wywołanie: numer wiersza w api_usage, do którego dopisujemy model i tokeny.
 export type UsageGrant = { ok: true; usageId: number };
 export type RateLimitDenied =
   | { ok: false; status: 429; code: "rate_limit"; kind: "hourly" | "daily"; message: string; retryAfterSeconds: number }
-  | { ok: false; status: 503; code: "rate_limit_unavailable"; message: string };
+  | { ok: false; status: 503; code: "rate_limit_unavailable"; message: string }
+  | { ok: false; status: 403; code: "account_blocked"; message: string };
 export type RateLimitResult = UsageGrant | RateLimitDenied;
 
 type UsageRow = { id: number; created_at: string };
@@ -79,6 +85,12 @@ export async function checkRateLimit(
   const limit = rateLimitPerHour();
   const usage = apiUsageTable();
   if (!usage.ok) return unavailable();
+  const blocked = await isAccountBlocked(user.id);
+  if (blocked === null) return unavailable();
+  if (blocked) {
+    await logSecurityEvent(user, SECURITY_EVENT_KINDS.blocked, `${endpoint}: konto zablokowane`);
+    return { ok: false, status: 403, code: "account_blocked", message: RATE_LIMIT_MESSAGES.blocked };
+  }
   try {
     const signal = AbortSignal.timeout(5_000);
     const { data: row, error } = await usage.table()

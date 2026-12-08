@@ -16,7 +16,9 @@ Object.assign(process.env, {
   ADMIN_EMAILS: " Admin@Example.com , test@example.com ",
 });
 delete process.env.RATE_LIMIT_PER_HOUR;
-const { installFakeAuth, TEST_AUTH_COOKIE, USER_DB_URL, TEST_USER } = require("./fake-auth.cjs");
+const { installFakeAuth, fakeAuthAdmin, TEST_AUTH_COOKIE, USER_DB_URL, TEST_USER } = require("./fake-auth.cjs");
+// Stan kont (blokada) z Supabase Auth: domyślnie każde konto jest aktywne.
+const authAdmin = fakeAuthAdmin(ADMIN_DB_URL);
 installFakeAuth({ realRateLimit: true });
 const { POST: agent } = require("../app/api/agent/route.ts");
 const { POST: upload } = require("../app/api/upload/route.ts");
@@ -42,6 +44,8 @@ function installFetch(t, { earlier = 0, usageFails = false, reply = "Dzień dobr
   t.mock.method(global, "fetch", async (input, options = {}) => {
     const url = String(input instanceof Request ? input.url : input);
     const method = (options.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+    const auth = authAdmin.handle(url, method, options.body);
+    if (auth) return auth;
     if (url.startsWith(`${ADMIN_DB_URL}/rest/v1/security_events`)) {
       if (method === "POST") state.securityEvents.push(JSON.parse(options.body));
       return method === "POST" ? new Response(null, { status: 201 }) : Response.json([]);

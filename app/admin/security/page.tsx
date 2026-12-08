@@ -1,11 +1,5 @@
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { loginPath } from "../../../lib/redirect-target";
-import { currentUser } from "../../../lib/supabase-server";
-import { isAdmin, NO_ACCESS_MESSAGE } from "../../../lib/admin";
-import { logSecurityEvent, SECURITY_EVENT_KINDS } from "../../../lib/security-events";
 import { loadSecurityDashboard, type SecurityDashboard } from "../../../lib/security-dashboard";
-import UserMenu from "../../user-menu";
+import { AdminShell, requireAdminPage } from "../admin-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -15,23 +9,13 @@ const time = (iso: string) => <time dateTime={iso}>{format.format(new Date(iso))
 
 export default async function SecurityPage() {
   // Najpierw zalogowana osoba i ADMIN_EMAILS, dopiero potem odczyt danych kluczem secret.
-  const user = await currentUser();
-  if (!user) redirect(loginPath("/admin/security"));
-  if (!isAdmin(user)) {
-    await logSecurityEvent(user, SECURITY_EVENT_KINDS.access, "/admin/security");
-    return <main className="chat">
-      <header className="chat-header"><h1>{NO_ACCESS_MESSAGE}</h1><UserMenu account={user.account} /></header>
-      <p>Panel bezpieczeństwa jest dostępny tylko dla administratora.</p>
-      <Link href="/">Wróć do czatu</Link>
-    </main>;
-  }
+  const { user, denied } = await requireAdminPage("/admin/security");
+  if (!user) return denied;
 
   let data: SecurityDashboard | null = null;
   try { data = await loadSecurityDashboard(user); } catch { data = null; }
 
-  return <main className="chat security-panel">
-    <header className="chat-header"><h1>Bezpieczeństwo</h1><UserMenu account={user.account} /></header>
-    <Link href="/">Wróć do czatu</Link>
+  return <AdminShell user={user} active="/admin/security" title="Bezpieczeństwo">
     {!data ? <p role="alert" className="error">Nie udało się wczytać danych bezpieczeństwa. Sprawdź SUPABASE_SECRET_KEY i odśwież stronę.</p> : <>
       <p className="status">Dzień {data.day} (czas polski) · dzienny limit {number(data.dailyLimit)} tokenów na osobę.</p>
 
@@ -70,5 +54,5 @@ export default async function SecurityPage() {
           </table></div>}
       </section>
     </>}
-  </main>;
+  </AdminShell>;
 }

@@ -51,7 +51,8 @@ function installFakeRateLimit() {
 function installFakeSecurityEvents() {
   const file = require.resolve("../lib/security-events.ts");
   const kinds = { input: "odrzucone wejście", document: "odrzucony dokument", output: "zatrzymana odpowiedź",
-    hourly: "limit godzinowy", daily: "limit dzienny", access: "brak dostępu" };
+    hourly: "limit godzinowy", daily: "limit dzienny", access: "brak dostępu",
+    blocked: "zablokowane konto", accountBlock: "blokada konta", accountUnblock: "odblokowanie konta" };
   require.cache[file] = {
     id: file, filename: file, loaded: true, children: [], paths: [],
     exports: {
@@ -77,4 +78,42 @@ function installFakeAuth({ realRateLimit = false } = {}) {
   };
 }
 
-module.exports = { installFakeAuth, testUser, TEST_USER, TEST_AUTH_COOKIE, USER_DB_URL, USER_DB_TOKEN, fakeAuthState: state };
+// Atrapa Supabase Auth Admin API (klucz secret): odczyt konta, lista kont i ban (ban_duration).
+// Konto, którego nie ma w `accounts`, przy odczycie jest aktywne (testy limitów go nie rejestrują),
+// a z { unknown: "missing" } dostaje 404 jak w prawdziwym Supabase.
+// handle() zwraca Response dla zapytań /auth/v1/admin/users albo null dla innych adresów.
+function fakeAuthAdmin(origin, { unknown = "active" } = {}) {
+  const accounts = new Map();
+  const calls = [];
+  const user = (account) => ({ aud: "authenticated", role: "authenticated", app_metadata: {}, user_metadata: {},
+    created_at: "2026-11-01T10:00:00.000Z", last_sign_in_at: null, banned_until: null, ...account });
+  return {
+    accounts, calls,
+    add(account) { accounts.set(account.id, user(account)); return accounts.get(account.id); },
+    handle(input, method = "GET", body) {
+      const url = new URL(String(input));
+      if (url.origin !== origin || !url.pathname.startsWith("/auth/v1/admin/users")) return null;
+      calls.push({ method, path: url.pathname, body: body ? JSON.parse(body) : null });
+      const id = decodeURIComponent(url.pathname.slice("/auth/v1/admin/users/".length));
+      if (method === "GET" && url.pathname === "/auth/v1/admin/users") {
+        return Response.json({ users: [...accounts.values()], aud: "authenticated" }, { headers: { "x-total-count": String(accounts.size) } });
+      }
+      if (method === "GET") {
+        if (accounts.has(id)) return Response.json(accounts.get(id));
+        if (unknown === "missing") return Response.json({ code: 404, error_code: "user_not_found", msg: "User not found" }, { status: 404 });
+        return Response.json(user({ id, email: null }));
+      }
+      if (method === "PUT") {
+        const account = accounts.get(id);
+        if (!account) return Response.json({ code: 404, error_code: "user_not_found", msg: "User not found" }, { status: 404 });
+        const change = JSON.parse(body);
+        if (change.ban_duration === "none") account.banned_until = null;
+        else if (/^\d+h$/.test(change.ban_duration ?? "")) account.banned_until = new Date(Date.now() + parseInt(change.ban_duration, 10) * 3_600_000).toISOString();
+        return Response.json(account);
+      }
+      throw new Error(`Nieoczekiwane zapytanie Auth Admin: ${method} ${url}`);
+    },
+  };
+}
+
+module.exports = { fakeAuthAdmin, installFakeAuth, testUser, TEST_USER, TEST_AUTH_COOKIE, USER_DB_URL, USER_DB_TOKEN, fakeAuthState: state };

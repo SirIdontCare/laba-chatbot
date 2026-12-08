@@ -18,7 +18,9 @@ Object.assign(process.env, {
 delete process.env.RATE_LIMIT_PER_HOUR;
 delete process.env.DAILY_TOKEN_LIMIT;
 process.env.ADMIN_EMAILS = "admin@example.com";
-const { installFakeAuth, TEST_AUTH_COOKIE, USER_DB_URL } = require("./fake-auth.cjs");
+const { installFakeAuth, fakeAuthAdmin, TEST_AUTH_COOKIE, USER_DB_URL } = require("./fake-auth.cjs");
+// Stan kont (blokada) z Supabase Auth: domyślnie każde konto jest aktywne.
+const authAdmin = fakeAuthAdmin(DB);
 installFakeAuth({ realRateLimit: true });
 const { checkRateLimit, RATE_LIMIT_MESSAGES, dailyTokenLimit } = require("../lib/rate-limit.ts");
 const { loadSecurityDashboard, NotAdminError } = require("../lib/security-dashboard.ts");
@@ -68,6 +70,8 @@ function fakeDatabase(t, { usage } = {}) {
   t.mock.method(global, "fetch", async (input, options = {}) => {
     const url = new URL(String(input instanceof Request ? input.url : input));
     const method = (options.method ?? "GET").toUpperCase();
+    const auth = authAdmin.handle(url, method, options.body);
+    if (auth) return auth;
     if (url.href.startsWith(`${USER_DB_URL}/rest/v1/user_profiles`)) return Response.json([]);
     if (url.hostname === "openrouter.ai") {
       db.modelCalls++;

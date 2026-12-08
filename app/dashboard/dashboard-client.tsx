@@ -28,7 +28,7 @@ export default function DashboardClient({ account }: { account: AccountSummary }
         body: JSON.stringify({ city: city.trim(), date, ...(compare ? { secondCity: secondCity.trim() } : {}) }), signal: controller.signal });
       if (response.status === 401) { window.location.replace('/'); return; }
       const body = await response.json();
-      if (body?.code === 'rate_limit' || body?.code === 'rate_limit_unavailable') { setLimitMessage(String(body.error)); return; }
+      if (body?.code === 'rate_limit' || body?.code === 'rate_limit_unavailable' || body?.code === 'account_blocked') { setLimitMessage(String(body.error)); return; }
       if (!response.ok) throw new Error(body.error);
       setResult({ cities: body.cities ?? [body], summary: body.summary });
     } catch (failure) { if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : 'Nie udało się pobrać danych.'); }

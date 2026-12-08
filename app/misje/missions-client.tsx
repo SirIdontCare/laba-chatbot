@@ -218,7 +218,7 @@ export default function MissionsClient({ account, missions, runs: initialRuns, o
         const code: unknown = body?.error?.code;
         const detail: unknown = body?.error?.detail;
         // Limit zapytań: komunikat z serwera z liczbą minut do ponownej próby, bez szczegółów.
-        if ((code === "rate_limit" || code === "rate_limit_unavailable") && typeof body?.error?.message === "string") {
+        if ((code === "rate_limit" || code === "rate_limit_unavailable" || code === "account_blocked") && typeof body?.error?.message === "string") {
           setError(body.error.message);
           return;
         }

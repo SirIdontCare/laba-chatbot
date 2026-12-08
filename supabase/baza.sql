@@ -73,3 +73,44 @@ create policy "obrazy: własne wiersze (insert)" on public.image_generations
 revoke all on table public.image_generations from public, anon, authenticated;
 grant select, insert on table public.image_generations to authenticated;
 grant all on table public.image_generations to service_role;
+
+-- Panel administratora (/admin/dashboard, /admin/users): liczba rozmów BEZ treści.
+-- Tabela conversations ma RLS „tylko własne wiersze”, więc administrator nie widzi cudzych
+-- rozmów przez user.db. Te dwie funkcje zwracają wyłącznie liczby (bez tytułów, treści
+-- i identyfikatorów rozmów) i może je wywołać tylko service_role (klucz secret na serwerze,
+-- lib/supabase-admin.ts → conversationCounts, po sprawdzeniu ADMIN_EMAILS).
+-- Rolom anon i authenticated odbieramy wykonanie, więc z przeglądarki nikt ich nie wywoła.
+-- Skrypt można uruchomić ponownie.
+create or replace function public.admin_conversations_per_day(p_from timestamptz, p_to timestamptz)
+returns table (day date, conversations bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select (c.created_at at time zone 'Europe/Warsaw')::date as day, count(*) as conversations
+  from public.conversations c
+  where c.created_at >= p_from and c.created_at < p_to
+  group by 1
+  order by 1;
+$$;
+
+create or replace function public.admin_conversations_per_user()
+returns table (user_id uuid, conversations bigint)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.user_id, count(*) as conversations
+  from public.conversations c
+  where c.user_id is not null
+  group by c.user_id;
+$$;
+
+revoke all on function public.admin_conversations_per_day(timestamptz, timestamptz) from public, anon, authenticated;
+revoke all on function public.admin_conversations_per_user() from public, anon, authenticated;
+grant execute on function public.admin_conversations_per_day(timestamptz, timestamptz) to service_role;
+grant execute on function public.admin_conversations_per_user() to service_role;
+
+notify pgrst, 'reload schema';

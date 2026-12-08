@@ -64,7 +64,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
   historyError?: string;
   profileName?: string | null;
   account: AccountSummary;
-  // Linki „Baza wiedzy” i „Bezpieczeństwo” widzi tylko administrator (ADMIN_EMAILS, sprawdzane na serwerze).
+  // Linki „Baza wiedzy” i „Panel” (panel administratora) widzi tylko administrator (ADMIN_EMAILS, sprawdzane na serwerze).
   isAdmin?: boolean;
 }) {
   const chatId = useRef(initialChat.id);
@@ -199,7 +199,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
           <div><p className="eyebrow">TWOJA PRZESTRZEŃ AI</p><h1>LABA Super Agent</h1>
             <p className="header-description">Rozmawiaj, odkrywaj i twórz z pomocą AI.</p></div>
         </div>
-        <div className="header-actions"><a href="/profile">Profil</a><a href="/history">Historia</a>{isAdmin && <a href="/upload">Baza wiedzy</a>}{isAdmin && <Link href="/admin/security">Bezpieczeństwo</Link>}<Link href="/email-triage">Triage</Link><Link href="/misje">Misje</Link><Link href="/briefings">Briefingi</Link><Link href="/dashboard">Podróże ↗</Link><ThemeToggle />
+        <div className="header-actions"><a href="/profile">Profil</a><a href="/history">Historia</a>{isAdmin && <a href="/upload">Baza wiedzy</a>}{isAdmin && <Link href="/admin/dashboard">Panel</Link>}<Link href="/email-triage">Triage</Link><Link href="/misje">Misje</Link><Link href="/briefings">Briefingi</Link><Link href="/dashboard">Podróże ↗</Link><ThemeToggle />
         <UserMenu account={account} onBeforeLogout={beforeLogout} onLeavingChange={setLeaving} /></div>
       </header>
       <nav className="mode-switch" aria-label="Tryb pracy">
