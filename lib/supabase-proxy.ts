@@ -5,9 +5,10 @@ import { loginPath, safeNextPath } from "./redirect-target";
 
 // Strony dostępne bez logowania. /auth/confirm kończy potwierdzenie adresu e-mail.
 // Sam adres / to strona powitalna (app/page.tsx pokazuje ją tylko niezalogowanym);
-// link do rozmowy /?chat=… nadal wymaga logowania.
+// link do rozmowy /?chat=… nadal wymaga logowania. /rolka to animowana plansza do wysyłania
+// (app/rolka/page.tsx): sam stały tekst, bez danych i bez modelu.
 const isPublicPath = (path: string, search: URLSearchParams) =>
-  path === "/login" || path.startsWith("/auth/") || (path === "/" && !search.has("chat"));
+  path === "/login" || path === "/rolka" || path.startsWith("/auth/") || (path === "/" && !search.has("chat"));
 
 // `target` to ścieżka tej aplikacji, np. "/login?next=%2Fupload".
 function redirectWithSession(request: NextRequest, target: string, from: NextResponse) {

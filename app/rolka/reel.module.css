@@ -1,0 +1,238 @@
+/* Rolka (app/rolka/reel.tsx): pionowa plansza 9:16, 15 sekund.
+   Kolory: zmienne z :root w app/globals.css, te same co na stronie powitalnej.
+   Wszystkie rozmiary są w cqw (1cqw = 1% szerokości planszy), więc rolka wygląda tak samo
+   w każdym oknie. Ruch opisuje sekcja „Ruch” na końcu pliku. */
+
+.screen {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #000;
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Plansza: największy prostokąt 9:16, który mieści się w oknie. */
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100vw, 56.25vh);
+  width: min(100vw, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  container-type: size;
+  background: var(--page);
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Pasek czasu u góry (na stronie powitalnej: pasek postępu czytania). Widać go tylko w ruchu. */
+.progress {
+  display: none;
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  height: 1.1cqw;
+  background: var(--accent);
+  translate: -100% 0;
+}
+
+/* Tło jak na górze strony powitalnej: dwie poświaty i kropkowana siatka. */
+.glow,
+.glowWarm,
+.dots { position: absolute; z-index: -1; pointer-events: none; }
+.glow {
+  top: -14%;
+  right: -45%;
+  width: 130cqw;
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, var(--glow), transparent);
+}
+.glowWarm {
+  bottom: -8%;
+  left: -40%;
+  width: 110cqw;
+  aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, var(--glow-warm), transparent);
+}
+.dots {
+  z-index: -2;
+  inset: -10%;
+  background-image: radial-gradient(var(--grid-dot) .32cqw, transparent .42cqw);
+  background-size: 6cqw 6cqw;
+  mask-image: radial-gradient(closest-side at 60% 40%, #000 25%, transparent);
+}
+
+/* Plansze leżą jedna na drugiej. Bez animacji (ograniczony ruch w systemie) widać tylko ostatnią. */
+.scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 5cqw;
+  padding: 12cqw 8cqw;
+}
+.problem,
+.skills { opacity: 0; }
+
+.eyebrow {
+  margin: 0;
+  font-size: 4.2cqw;
+  font-weight: 700;
+  letter-spacing: .55cqw;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.word { display: inline-block; }
+
+/* Plansza 1: problem */
+.problemText {
+  margin: 0;
+  font-size: 12.5cqw;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+/* Plansza 2: trzy umiejętności */
+.skillList { display: grid; gap: 4cqw; margin: 0; padding: 0; list-style: none; }
+.skill {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4.5cqw;
+  padding: 5.5cqw 5cqw;
+  border: 1px solid var(--line);
+  border-radius: 6cqw;
+  background: var(--surface);
+  box-shadow: 0 4cqw 10cqw var(--shadow);
+}
+.skillIcon {
+  display: grid;
+  place-items: center;
+  width: 15cqw;
+  height: 15cqw;
+  border-radius: 4.4cqw;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.skillIcon svg { width: 8cqw; height: 8cqw; }
+.skillTitle {
+  margin: 0;
+  font-size: 6.8cqw;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -.03em;
+  text-wrap: balance;
+}
+.skillText { margin: 1.2cqw 0 0; font-size: 5.2cqw; color: var(--muted); }
+
+/* Plansza 3: nazwa, hasło, adres */
+.outro { justify-items: center; text-align: center; }
+.mark {
+  display: grid;
+  place-items: center;
+  width: 22cqw;
+  height: 22cqw;
+  border-radius: 7cqw;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 15cqw;
+  line-height: 1;
+  box-shadow: 0 4cqw 10cqw var(--cta-shadow);
+}
+.name {
+  margin: 0;
+  font-size: 9cqw;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.035em;
+}
+.slogan {
+  max-width: 84cqw;
+  margin: 0;
+  font-size: 7.2cqw;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.address {
+  max-width: 100%;
+  margin: 3cqw 0 0;
+  padding: 3.4cqw 6.5cqw;
+  border-radius: 4cqw;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 5.4cqw;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3cqw 8cqw var(--cta-shadow);
+}
+
+/* Ruch
+   Te same zasady co w app/landing.module.css: animujemy tylko translate i opacity, te same
+   krzywe i te same wejścia (rise, word, from-far-below, icon-in). Przy ograniczonym ruchu
+   w systemie nic się nie rusza i od razu widać ostatnią planszę.
+   Oś czasu: 0–3 s plansza 1, 3–10 s plansza 2, 10–15 s plansza 3. Pasek czasu i tło kończą
+   ruch dokładnie w 15. sekundzie; nic się nie zapętla, więc rolka zatrzymuje się na planszy 3.
+   Opóźnienia słów i kart są w stylu elementu w app/rolka/reel.tsx. */
+@keyframes rise { from { opacity: 0; translate: 0 6cqw; } }
+@keyframes word { from { opacity: 0; translate: 0 .45em; } }
+@keyframes from-far-below { from { opacity: 0; translate: 0 34cqw; } }
+@keyframes icon-in { from { opacity: 0; translate: 0 7cqw; } }
+@keyframes progress { to { translate: 0 0; } }
+@keyframes drift-glow { to { translate: -9% 7%; } }
+@keyframes drift-warm { to { translate: 14% -12%; } }
+@keyframes drift-dots { to { translate: 6cqw -6cqw; } }
+/* Plansza 1 jest widoczna od początku i znika tuż przed 3. sekundą. */
+@keyframes scene-out {
+  from { opacity: 1; }
+  to { opacity: 0; translate: 0 -5cqw; }
+}
+/* Plansza 2: 7 sekund na ekranie (3–10 s), ostatnie 0,4 s to wyjście. */
+@keyframes scene-hold {
+  0% { opacity: 0; }
+  1%, 94.3% { opacity: 1; translate: 0 0; }
+  100% { opacity: 0; translate: 0 -5cqw; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stage { --ease: cubic-bezier(.2, .8, .2, 1); --reveal-ease: cubic-bezier(.3, .55, .35, 1); }
+
+  .progress { display: block; animation: progress 15s linear both; }
+  .glow { animation: drift-glow 15s ease-in-out both; }
+  .glowWarm { animation: drift-warm 15s ease-in-out both; }
+  .dots { animation: drift-dots 15s ease-in-out both; }
+
+  .word { animation: word .45s ease-out both; }
+
+  .problem { animation: scene-out .4s ease-in 2.6s both; }
+  .problem .eyebrow { animation: rise .6s var(--ease) .1s both; }
+
+  .skills { animation: scene-hold 7s linear 3s both; }
+  .skills .eyebrow { animation: rise .6s var(--ease) 3s both; }
+  .skill { animation: from-far-below .8s var(--reveal-ease) both; }
+  .skillIcon { animation: icon-in .6s var(--reveal-ease) both; }
+
+  .mark { animation: rise .7s var(--ease) 10s both; }
+  .name { animation: rise .7s var(--ease) 10.2s both; }
+  .address { animation: rise .7s var(--ease) 11.8s both; }
+}

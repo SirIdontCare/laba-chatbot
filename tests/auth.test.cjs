@@ -226,8 +226,14 @@ test("proxy: niezalogowany trafia na /login z adresem powrotu, API i logowanie p
     assert.equal(location.searchParams.get("next"), next, path);
   }
   // Sam adres / to strona powitalna: proxy przepuszcza, a app/page.tsx pokazuje ją tylko niezalogowanym.
-  for (const path of ["/", "/?new=1", "/login", "/auth/confirm", "/api/agent"]) {
+  // /rolka to publiczna plansza bez danych; adresy tylko podobne do niej nadal wymagają logowania.
+  for (const path of ["/", "/?new=1", "/login", "/auth/confirm", "/api/agent", "/rolka"]) {
     assert.equal((await visit(path)).headers.get("x-middleware-next"), "1", path);
+  }
+  for (const path of ["/rolka/x", "/rolkaa"]) {
+    const response = await visit(path);
+    assert.equal(response.status, 307, path);
+    assert.equal(new URL(response.headers.get("location")).pathname, "/login", path);
   }
   assert.equal((await visit("/history", cookie)).headers.get("x-middleware-next"), "1");
   // Zalogowany na /login wraca pod zapamiętany adres, ale nigdy na obcą stronę.
