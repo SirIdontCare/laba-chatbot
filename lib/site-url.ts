@@ -13,3 +13,16 @@ export function siteAddress(value: string | undefined): string | null {
     return null;
   }
 }
+
+// Pełny adres strony (z https://) do metadataBase, np. dla adresu obrazu podglądu linku.
+// Pusta albo błędna wartość = undefined (Next.js użyje wtedy adresu lokalnego).
+export function siteUrl(value: string | undefined): URL | undefined {
+  const address = siteAddress(value);
+  if (!address) return undefined;
+  const raw = value!.trim();
+  try {
+    return new URL(/^http:\/\//i.test(raw) ? `http://${address}` : `https://${address}`);
+  } catch {
+    return undefined;
+  }
+}

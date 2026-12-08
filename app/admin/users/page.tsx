@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { loadAdminUsers, type AdminUsers } from "../../../lib/admin-panel";
 import { AdminShell, requireAdminPage } from "../admin-shell";
 import UsersTable from "./users-table";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Panel: użytkownicy" };
 
 export default async function AdminUsersPage() {
   // Najpierw zalogowana osoba i ADMIN_EMAILS, dopiero potem odczyt kont i użycia.

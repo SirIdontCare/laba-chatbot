@@ -6,15 +6,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CHAT_ERRORS } from "../lib/chat-errors";
 import { AUTH_MESSAGES } from "../lib/auth-messages";
 import AnalysisPanel from "./analysis-panel";
-import Link from "next/link";
-import ThemeToggle from "./theme-toggle";
+import AppHeader from "./app-header";
 import { TOOL_LABELS } from "../lib/tool-catalog";
 import { conversationForModel, markInterrupted, type ChatMessage } from "../lib/chat-message";
 import { IMAGE_MESSAGES, isPhotoType, photoSelectionError } from "../lib/image-input";
 import { imageToolInputSchema, imageToolOutputSchema, inspectionOutputSchema } from "../lib/image-tool-schema";
 import { usedKnowledgeFragments } from "../lib/knowledge-schema";
 import KnowledgeSources from "./knowledge-sources";
-import UserMenu from "./user-menu";
 import type { AccountSummary } from "../lib/account";
 import { loginPath } from "../lib/redirect-target";
 import { EXAMPLE_QUESTION } from "../lib/example-question";
@@ -193,20 +191,15 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
 
   return (
     <main className="chat">
-      <header className="chat-header">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true">✳</span>
-          <div><p className="eyebrow">TWOJA PRZESTRZEŃ AI</p><h1>LABA Super Agent</h1>
-            <p className="header-description">Rozmawiaj, odkrywaj i twórz z pomocą AI.</p></div>
-        </div>
-        <div className="header-actions"><a href="/profile">Profil</a><a href="/history">Historia</a>{isAdmin && <a href="/upload">Baza wiedzy</a>}{isAdmin && <Link href="/admin/dashboard">Panel</Link>}<Link href="/email-triage">Triage</Link><Link href="/misje">Misje</Link><Link href="/briefings">Briefingi</Link><Link href="/dashboard">Podróże ↗</Link><ThemeToggle />
-        <UserMenu account={account} onBeforeLogout={beforeLogout} onLeavingChange={setLeaving} /></div>
-      </header>
-      <nav className="mode-switch" aria-label="Tryb pracy">
-        <button type="button" aria-pressed={mode === "chat"} onClick={() => setMode("chat")} disabled={waiting || analysisBusy || leaving}>Zwykły czat</button>
-        <button type="button" aria-pressed={mode === "analysis"} onClick={() => setMode("analysis")} disabled={waiting || analysisBusy || leaving}>Analiza JSON</button>
-        <button type="button" className="secondary-button" onClick={startNewChat} disabled={waiting || analysisBusy || leaving}>Nowa rozmowa</button>
-      </nav>
+      <AppHeader account={account} isAdmin={isAdmin} active="/" title="Czat z agentem" hideTitle
+        onBeforeLogout={beforeLogout} onLeavingChange={setLeaving} />
+      <div className="chat-toolbar">
+        <nav className="mode-switch" aria-label="Tryb pracy">
+          <button type="button" aria-pressed={mode === "chat"} onClick={() => setMode("chat")} disabled={waiting || analysisBusy || leaving}>Zwykły czat</button>
+          <button type="button" aria-pressed={mode === "analysis"} onClick={() => setMode("analysis")} disabled={waiting || analysisBusy || leaving}>Analiza wiadomości</button>
+        </nav>
+        <button type="button" className="secondary-button button--small" onClick={startNewChat} disabled={waiting || analysisBusy || leaving}>+ Nowa rozmowa</button>
+      </div>
       {mode === "analysis" ? (
         <AnalysisPanel leaving={leaving} onBusyChange={setAnalysisBusy} />
       ) : (
@@ -243,7 +236,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
                     "state" in part && (part.state === "output-available" || part.state === "output-error"))));
               return (
               <div className={`message message--${item.role}`} key={item.id}>
-                <strong>{item.role === "user" ? "Ty" : "Chatbot"}</strong>
+                <strong>{item.role === "user" ? "Ty" : "Agent"}</strong>
                 {item.role === "assistant" && !!item.metadata?.steps?.length && (
                   <ol className="agent-steps" aria-label="Kolejność kroków agenta">
                     {item.metadata.steps.map((step, index) => <li key={index}>{step.number}. {step.tool}</li>)}
@@ -291,7 +284,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
                             const element = conversation.current;
                             if (element) element.scrollTop = element.scrollHeight;
                           }} />
-                        <figcaption className="model-id">Model: {output.modelId || "API nie zwróciło identyfikatora modelu"}</figcaption>
+                        <figcaption className="model-id">Model: {output.modelId || "nieznany"}</figcaption>
                       </figure>
                     );
                   }
@@ -326,7 +319,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
                   </section>
                 )}
                 {item.role === "assistant" && (item.metadata?.vision || item.metadata?.kind === "image-generation") && (
-                  <small className="model-id">Model: {item.metadata.modelId || "API nie zwróciło identyfikatora modelu"}</small>
+                  <small className="model-id">Model: {item.metadata.modelId || "nieznany"}</small>
                 )}
               </div>
               );
@@ -334,7 +327,7 @@ export default function ChatClient({ initialChat, historyError, profileName, acc
           </div>
           {waiting && (
             <p className="status" role="status">
-              {imageInProgress ? "Generuję obraz…" : readingPhoto ? "Odczytuję zdjęcie…" : status === "submitted" ? "Czekam na odpowiedź…" : "Chatbot pisze…"}
+              {imageInProgress ? "Generuję obraz…" : readingPhoto ? "Odczytuję zdjęcie…" : status === "submitted" ? "Czekam na odpowiedź…" : "Agent pisze…"}
             </p>
           )}
           {error && <p className="error" role="alert">{errorMessage}</p>}

@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { loadAdminDashboard, type AdminDashboard } from "../../../lib/admin-panel";
 import { AdminShell, requireAdminPage } from "../admin-shell";
 import DashboardView from "./dashboard-view";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Panel: przegląd" };
 
 export default async function AdminDashboardPage({ searchParams }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;

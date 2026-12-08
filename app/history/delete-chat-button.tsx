@@ -21,7 +21,7 @@ export default function DeleteChatButton({ chatId, title }: { chatId: string; ti
       setError("Nie udało się usunąć rozmowy. Spróbuj ponownie.");
     } finally { setBusy(false); }
   }
-  return <div><button type="button" className="secondary-button" onClick={remove} disabled={busy}
+  return <div><button type="button" className="danger-button button--small" onClick={remove} disabled={busy}
     aria-label={`Usuń rozmowę: ${title}`}>{busy ? "Usuwam…" : "Usuń"}</button>
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }

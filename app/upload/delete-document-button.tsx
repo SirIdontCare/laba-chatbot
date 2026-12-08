@@ -20,7 +20,7 @@ export default function DeleteDocumentButton({ documentId, title }: { documentId
       setError("Nie udało się usunąć dokumentu. Spróbuj ponownie.");
     } finally { setBusy(false); }
   }
-  return <div><button type="button" className="secondary-button" onClick={remove} disabled={busy}
+  return <div><button type="button" className="danger-button button--small" onClick={remove} disabled={busy}
     aria-label={`Usuń dokument: ${title}`}>{busy ? "Usuwam…" : "Usuń"}</button>
     {error && <p role="alert" className="error">{error}</p>}</div>;
 }

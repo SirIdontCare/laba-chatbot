@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import { loadSecurityDashboard, type SecurityDashboard } from "../../../lib/security-dashboard";
 import { AdminShell, requireAdminPage } from "../admin-shell";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Panel: bezpieczeństwo" };
 
 const format = new Intl.DateTimeFormat("pl-PL", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Warsaw" });
 const number = (value: number) => value.toLocaleString("pl-PL");

@@ -5,6 +5,10 @@ import { findMission, publicMissions } from "../../lib/missions";
 import { listMissionRuns, loadMissionRun } from "../../lib/mission-runs";
 import type { MissionRunSummary, SavedMissionRun } from "../../lib/mission-schema";
 import MissionsClient from "./missions-client";
+import { isAdmin } from "../../lib/admin";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Misje agenta" };
 
 export default async function MissionsPage({ searchParams }: { searchParams: Promise<{ run?: string | string[] }> }) {
   const params = await searchParams;
@@ -30,6 +34,6 @@ export default async function MissionsPage({ searchParams }: { searchParams: Pro
   }
 
   // Do przeglądarki trafia lista misji bez instrukcji dla modelu.
-  return <MissionsClient key={openedRun?.id ?? "new"} account={user.account} missions={missions} runs={runs}
+  return <MissionsClient key={openedRun?.id ?? "new"} account={user.account} isAdmin={isAdmin(user)} missions={missions} runs={runs}
     openedRun={openedRun} runLoadError={runLoadError} />;
 }

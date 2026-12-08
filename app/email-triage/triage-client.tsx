@@ -1,14 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { AccountSummary } from "../../lib/account";
 import {
   isTriageErrorCode, splitEmails, TODO_MARKER, TRIAGE_ERRORS, TRIAGE_MAX_EMAILS, TRIAGE_MAX_INPUT_CHARS,
   TRIAGE_PRIORITIES, TRIAGE_PRIORITY_RANK, triageResponseSchema, type TriageCard,
 } from "../../lib/email-triage-schema";
-import ThemeToggle from "../theme-toggle";
-import UserMenu from "../user-menu";
+import AppHeader from "../app-header";
 
 const PLACEHOLDER = `Od: Anna Kowalska <anna@example.com>
 Temat: Pytanie o cennik
@@ -90,7 +88,7 @@ function ResultCard({ card, number }: { card: TriageCard; number: number }) {
   </li>;
 }
 
-export default function TriageClient({ account }: { account: AccountSummary }) {
+export default function TriageClient({ account, isAdmin = false }: { account: AccountSummary; isAdmin?: boolean }) {
   const [text, setText] = useState("");
   const [cards, setCards] = useState<TriageCard[] | null>(null);
   const [error, setError] = useState("");
@@ -152,12 +150,8 @@ export default function TriageClient({ account }: { account: AccountSummary }) {
   }
 
   return <main className="chat">
-    <header className="chat-header">
-      <div><p className="eyebrow">MISJA AGENTA</p><h1>Triage maili</h1>
-        <p className="header-description">Kategoria, priorytet i szkic odpowiedzi dla każdego maila.</p></div>
-      <div className="header-actions"><Link href="/">← Wróć do czatu</Link><ThemeToggle />
-        <UserMenu account={account} onLeavingChange={setLeaving} /></div>
-    </header>
+    <AppHeader account={account} isAdmin={isAdmin} active="/email-triage" eyebrow="MISJA AGENTA" title="Triage maili"
+      lead="Kategoria, priorytet i szkic odpowiedzi dla każdego maila." onLeavingChange={setLeaving} />
     <section aria-labelledby="triage-heading">
       <h2 id="triage-heading">Wklej maile</h2>
       <p>Kilka maili oddziel linią zawierającą tylko trzy myślniki (<code>---</code>). Najwyżej {TRIAGE_MAX_EMAILS} maili naraz.

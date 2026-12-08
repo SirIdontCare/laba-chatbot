@@ -1,13 +1,15 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { loginPath } from "../../lib/redirect-target";
 import { currentUser } from "../../lib/supabase-server";
 import { listDocuments } from "../../lib/knowledge-base";
 import { isAdmin, NO_ACCESS_MESSAGE } from "../../lib/admin";
 import { logSecurityEvent, SECURITY_EVENT_KINDS } from "../../lib/security-events";
-import UserMenu from "../user-menu";
+import AppHeader, { EmptyState } from "../app-header";
 import UploadForm from "./upload-form";
 import DeleteDocumentButton from "./delete-document-button";
+
+export const metadata: Metadata = { title: "Baza wiedzy" };
 
 function fragmentWord(count: number) {
   if (count === 1) return "fragment";
@@ -22,22 +24,25 @@ export default async function UploadPage() {
   // Dokumenty dodaje tylko administrator (ADMIN_EMAILS). Pozostali nie widzą formularza ani listy.
   if (!isAdmin(user)) await logSecurityEvent(user, SECURITY_EVENT_KINDS.access, "/upload");
   if (!isAdmin(user)) return <main className="chat">
-    <header className="chat-header"><h1>{NO_ACCESS_MESSAGE}</h1><UserMenu account={user.account} /></header>
-    <p>Dokumenty do bazy wiedzy może dodawać tylko administrator.</p>
-    <Link href="/">Wróć do czatu</Link>
+    <AppHeader account={user.account} title={NO_ACCESS_MESSAGE} />
+    <EmptyState title="Ta strona jest tylko dla administratora" action={<a className="button" href="/">Wróć do czatu</a>}>
+      Dokumenty do bazy wiedzy może dodawać tylko administrator. Jeśli potrzebujesz dostępu, napisz do osoby, która prowadzi aplikację.
+    </EmptyState>
   </main>;
   let documents;
   try { documents = await listDocuments(user); } catch { documents = null; }
   const format = new Intl.DateTimeFormat("pl-PL", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Warsaw" });
   return <main className="chat">
-    <header className="chat-header"><h1>Baza wiedzy</h1><UserMenu account={user.account} /></header>
-    <Link href="/">Wróć do czatu</Link>
-    <p>Wklej dokument. Każdy akapit (tekst oddzielony pustą linią) zostanie zapisany jako osobny fragment razem z embeddingiem do wyszukiwania.
-      Dokument o tytule, który już jest w bazie, zastąpi poprzednią wersję (zapytam o potwierdzenie).</p>
-    <UploadForm />
+    <AppHeader account={user.account} isAdmin active="/upload" title="Baza wiedzy"
+      lead={<>Wklej dokument, a agent zacznie z niego korzystać w czacie. Każdy akapit (tekst oddzielony pustą linią) zapisze się
+        jako osobny fragment, który agent potrafi przeszukać. Dokument o tytule, który już jest w bazie, zastąpi poprzednią wersję
+        (zapytam o potwierdzenie).</>} />
+    <section aria-labelledby="add-document"><h2 id="add-document">Dodaj dokument</h2><UploadForm /></section>
     <h2>Dokumenty w bazie</h2>
-    {documents === null ? <p role="alert" className="error">Nie udało się wczytać listy dokumentów. Odśwież stronę.</p>
-      : documents.length === 0 ? <p>Baza wiedzy jest pusta. Dodaj pierwszy dokument powyżej.</p>
+    {documents === null ? <p role="alert" className="error">Nie udało się wczytać listy dokumentów. Sprawdź połączenie z internetem i odśwież stronę.</p>
+      : documents.length === 0 ? <EmptyState title="Baza wiedzy jest pusta">
+        Dodaj pierwszy dokument w formularzu powyżej, np. cennik, regulamin albo opis oferty. Agent zacytuje go w odpowiedziach.
+      </EmptyState>
       : <ul className="history-list document-list">
         {documents.map(doc => <li key={doc.id}>
           <div>

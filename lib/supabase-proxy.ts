@@ -7,8 +7,13 @@ import { loginPath, safeNextPath } from "./redirect-target";
 // Sam adres / to strona powitalna (app/page.tsx pokazuje ją tylko niezalogowanym);
 // link do rozmowy /?chat=… nadal wymaga logowania. /rolka to animowana plansza do wysyłania
 // (app/rolka/page.tsx): sam stały tekst, bez danych i bez modelu.
+// Pliki opisu aplikacji generowane przez Next.js z app/ (manifest, obraz podglądu linku, ikona Apple)
+// też są publiczne: przeglądarka pobiera manifest bez ciasteczek, a roboty podglądu linków nie są
+// zalogowane. To stałe obrazki i opis bez żadnych danych. Ikona app/icon.svg ma rozszerzenie .svg,
+// więc proxy w ogóle jej nie dotyka (matcher w proxy.ts).
+const PUBLIC_METADATA_PATHS = new Set(["/manifest.webmanifest", "/opengraph-image", "/apple-icon"]);
 const isPublicPath = (path: string, search: URLSearchParams) =>
-  path === "/login" || path === "/rolka" || path.startsWith("/auth/") || (path === "/" && !search.has("chat"));
+  path === "/login" || path === "/rolka" || PUBLIC_METADATA_PATHS.has(path) || path.startsWith("/auth/") || (path === "/" && !search.has("chat"));
 
 // `target` to ścieżka tej aplikacji, np. "/login?next=%2Fupload".
 function redirectWithSession(request: NextRequest, target: string, from: NextResponse) {

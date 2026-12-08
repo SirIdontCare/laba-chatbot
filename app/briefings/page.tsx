@@ -1,9 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { loginPath } from "../../lib/redirect-target";
 import { currentUser } from "../../lib/supabase-server";
-import { BRIEFINGS_PAGE_LIMIT, listRecentBriefings, warsawLabel, type BriefingRow } from "../../lib/briefing";
-import UserMenu from "../user-menu";
+import { BRIEFINGS_PAGE_LIMIT, listRecentBriefings, type BriefingRow } from "../../lib/briefing";
+import { isAdmin } from "../../lib/admin";
+import AppHeader, { EmptyState } from "../app-header";
+
+export const metadata: Metadata = { title: "Poranne briefingi" };
 
 // Treść jest zwykłym tekstem. Adresy http(s) zamieniamy na linki, wszystko inne zostaje tekstem.
 function ContentWithLinks({ text }: { text: string }) {
@@ -13,7 +16,14 @@ function ContentWithLinks({ text }: { text: string }) {
     : part)}</>;
 }
 
-const TRIGGERS: Record<string, string> = { cron: "harmonogram", "ręcznie": "ręcznie", webhook: "webhook" };
+const dateLabel = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Warsaw" });
+
+const TRIGGERS: Record<string, string> = { cron: "codziennie rano", "ręcznie": "uruchomiony ręcznie", webhook: "po zdarzeniu" };
+// Stan briefingu po ludzku: „ok” = wszystkie źródła odpowiedziały, „częściowy” = części brakuje.
+const STATUSES: Record<string, { label: string; tone?: "is-warning" | "is-error" }> = {
+  ok: { label: "kompletny" }, "częściowy": { label: "niepełny: część źródeł nie odpowiedziała", tone: "is-warning" },
+  "błąd": { label: "nie udało się przygotować", tone: "is-error" },
+};
 
 export default async function BriefingsPage() {
   // Najpierw zweryfikowana osoba; dopiero potem serwer czyta wspólne raporty kluczem secret.
@@ -29,28 +39,24 @@ export default async function BriefingsPage() {
 
   return (
     <main className="chat">
-      <header className="chat-header">
-        <h1>Briefingi</h1>
-        <div className="header-actions"><UserMenu account={user.account} /></div>
-      </header>
-      <Link href="/">Wróć do czatu</Link>
-      <p className="briefing-note">
-        Poranne briefingi i reakcje na zdarzenia, wspólne dla wszystkich zalogowanych.
-        Najwyżej {BRIEFINGS_PAGE_LIMIT} ostatnich, od najnowszych. Godziny w czasie polskim.
-      </p>
+      <AppHeader account={user.account} isAdmin={isAdmin(user)} active="/briefings" eyebrow="CO NOWEGO RANO" title="Poranne briefingi"
+        lead={<>Krótkie podsumowanie dnia, które agent przygotowuje codziennie rano, oraz reakcje na zdarzenia. Wspólne dla wszystkich
+          zalogowanych. Najwyżej {BRIEFINGS_PAGE_LIMIT} ostatnich, od najnowszych; godziny w czasie polskim.</>} />
       {briefings === null ? (
-        <p role="alert">Nie udało się wczytać briefingów. Odśwież stronę.</p>
+        <p role="alert" className="error">Nie udało się wczytać briefingów. Sprawdź połączenie z internetem i odśwież stronę.</p>
       ) : briefings.length === 0 ? (
-        <p>Nie ma jeszcze żadnych briefingów.</p>
+        <EmptyState title="Nie ma jeszcze żadnego briefingu">
+          Pierwszy briefing pojawi się tutaj jutro rano, gdy agent przygotuje go automatycznie. Nic nie musisz robić.
+        </EmptyState>
       ) : (
         <ul className="briefing-list">
           {briefings.map((item) => (
             <li key={item.id}>
               <article>
                 <header className="briefing-meta">
-                  <time dateTime={new Date(item.created_at).toISOString()}>{warsawLabel(item.created_at)}</time>
+                  <time dateTime={new Date(item.created_at).toISOString()}>{dateLabel.format(new Date(item.created_at))}</time>
                   <span className="card-status">{TRIGGERS[item.trigger_type] ?? item.trigger_type}</span>
-                  <span className="card-status">{item.status}</span>
+                  <span className={`card-status ${STATUSES[item.status]?.tone ?? ""}`}>{STATUSES[item.status]?.label ?? item.status}</span>
                 </header>
                 <div className="briefing-content"><ContentWithLinks text={item.content} /></div>
               </article>

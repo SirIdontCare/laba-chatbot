@@ -4,6 +4,9 @@ import { supabaseAuthConfig } from "../../lib/supabase-config";
 import { safeNextPath } from "../../lib/redirect-target";
 import { loginErrorMessage } from "../../lib/auth-messages";
 import AuthForm from "./auth-form";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Logowanie" };
 
 export default async function LoginPage({ searchParams }: {
   searchParams: Promise<{ error?: string; next?: string | string[]; mode?: string | string[] }>;

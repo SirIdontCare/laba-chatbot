@@ -43,6 +43,7 @@
   gap: 16px;
 }
 .topbar { padding: 20px 0; }
+.topbarActions { display: flex; align-items: center; gap: 10px; }
 .brand {
   display: inline-flex;
   align-items: center;
@@ -386,7 +387,10 @@
 }
 @media (max-width: 600px) {
   .page { --wrap: calc(100% - 32px); }
-  .topbar { padding: 14px 0; }
+  .topbar { padding: 14px 0; gap: 8px; }
+  .topbar .brand { font-size: 15px; }
+  .topbarActions { gap: 6px; }
+  .loginLink { min-height: 36px; padding: 6px 12px; font-size: 15px; white-space: nowrap; }
   .hero { gap: 32px; }
   .demo { padding: 16px; border-radius: 20px; }
   .bubble { padding: 12px 15px; font-size: 14.5px; }

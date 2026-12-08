@@ -227,10 +227,12 @@ test("proxy: niezalogowany trafia na /login z adresem powrotu, API i logowanie p
   }
   // Sam adres / to strona powitalna: proxy przepuszcza, a app/page.tsx pokazuje ją tylko niezalogowanym.
   // /rolka to publiczna plansza bez danych; adresy tylko podobne do niej nadal wymagają logowania.
-  for (const path of ["/", "/?new=1", "/login", "/auth/confirm", "/api/agent", "/rolka"]) {
+  // Manifest, obraz podglądu linku i ikona Apple: stałe pliki bez danych, pobierane bez ciasteczek.
+  for (const path of ["/", "/?new=1", "/login", "/auth/confirm", "/api/agent", "/rolka",
+    "/manifest.webmanifest", "/opengraph-image", "/apple-icon"]) {
     assert.equal((await visit(path)).headers.get("x-middleware-next"), "1", path);
   }
-  for (const path of ["/rolka/x", "/rolkaa"]) {
+  for (const path of ["/rolka/x", "/rolkaa", "/opengraph-image/x", "/apple-icon-x", "/manifest.webmanifest/x"]) {
     const response = await visit(path);
     assert.equal(response.status, 307, path);
     assert.equal(new URL(response.headers.get("location")).pathname, "/login", path);

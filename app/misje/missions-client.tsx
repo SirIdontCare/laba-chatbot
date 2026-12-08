@@ -7,8 +7,7 @@ import {
   citedNumbers, fieldInputError, formatCompletedAt, isMissionErrorCode, NO_DEADLINE, type MissionTask, layoutInputError, MISSION_ERRORS, MISSION_TIME_LIMIT_MS, missionResponseSchema, NO_DATA,
   parseCriteria, parseMissionResult, sourceLabel, type ComparisonResult, type MissionRunSummary, type MissionSection, type MissionSource, type PublicMission, type SavedMissionRun,
 } from "../../lib/mission-schema";
-import ThemeToggle from "../theme-toggle";
-import UserMenu from "../user-menu";
+import AppHeader from "../app-header";
 
 // saved: wynik zapisany w historii; saveError: zapis się nie udał.
 type Report = { result: unknown; sources: MissionSource[]; completedAt: string; saved?: boolean; saveError?: string };
@@ -147,9 +146,9 @@ function RecentRuns({ runs, openedId }: { runs: MissionRunSummary[] | null; open
   return <section className="mission-runs" aria-labelledby="runs-heading">
     <h3 id="runs-heading">Ostatnie wykonania</h3>
     {runs === null
-      ? <p className="error">Nie udało się wczytać historii misji. Odśwież stronę.</p>
+      ? <p className="error">Nie udało się wczytać ostatnich wyników. Odśwież stronę za chwilę.</p>
       : runs.length === 0
-        ? <p className="status">Brak zapisanych wykonań. Wynik pojawi się tu po pierwszym uruchomieniu misji.</p>
+        ? <p className="empty-state-hint">Nie ma jeszcze zapisanych wyników tej misji. Uruchom ją powyżej, a wynik pojawi się tutaj i zostanie w Twojej historii.</p>
         : <ul className="history-list">{runs.map(run => <li key={run.id}>
           <Link href={`/misje?run=${encodeURIComponent(run.id)}`} aria-current={run.id === openedId ? "page" : undefined}>
             <strong>{formatCompletedAt(run.createdAt)}</strong>
@@ -159,7 +158,8 @@ function RecentRuns({ runs, openedId }: { runs: MissionRunSummary[] | null; open
   </section>;
 }
 
-export default function MissionsClient({ account, missions, runs: initialRuns, openedRun, runLoadError }: {
+export default function MissionsClient({ account, isAdmin = false, missions, runs: initialRuns, openedRun, runLoadError }: {
+  isAdmin?: boolean;
   account: AccountSummary; missions: PublicMission[]; runs: Record<string, MissionRunSummary[] | null>;
   openedRun: SavedMissionRun | null; runLoadError: boolean;
 }) {
@@ -252,12 +252,8 @@ export default function MissionsClient({ account, missions, runs: initialRuns, o
   }
 
   return <main className="chat">
-    <header className="chat-header">
-      <div><p className="eyebrow">OD DANYCH DO WYNIKU</p><h1>Misje agenta</h1>
-        <p className="header-description">Wybierz misję, podaj dane i przeczytaj gotowy wynik.</p></div>
-      <div className="header-actions"><Link href="/">← Wróć do czatu</Link><ThemeToggle />
-        <UserMenu account={account} onLeavingChange={setLeaving} /></div>
-    </header>
+    <AppHeader account={account} isAdmin={isAdmin} active="/misje" eyebrow="OD DANYCH DO WYNIKU" title="Misje agenta"
+      lead="Wybierz misję, podaj dane i przeczytaj gotowy wynik." onLeavingChange={setLeaving} />
 
     <section aria-labelledby="missions-heading">
       <h2 id="missions-heading">Wybierz misję</h2>

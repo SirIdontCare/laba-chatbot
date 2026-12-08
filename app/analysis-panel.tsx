@@ -85,7 +85,7 @@ export default function AnalysisPanel({ leaving, onBusyChange }: {
 
   return (
     <section aria-labelledby="analysis-heading">
-      <h2 id="analysis-heading">Analiza wiadomości Studio Nova</h2>
+      <h2 id="analysis-heading">Analiza wiadomości klienta</h2>
       <p>Wklej wiadomość klienta. Otrzymasz kategorię, priorytet i szkic odpowiedzi.</p>
       <form onSubmit={analyze}>
         <label htmlFor="analysis-message">Wiadomość klienta</label>
@@ -117,13 +117,13 @@ export default function AnalysisPanel({ leaving, onBusyChange }: {
             <h3 id="result-heading">Szkic do wykorzystania przez pracownika</h3>
             <dl>
               <dt>Kategoria</dt>
-              <dd>{CATEGORY_LABELS[result.category]} ({result.category})</dd>
+              <dd>{CATEGORY_LABELS[result.category]}</dd>
               <dt>Priorytet</dt>
-              <dd>{result.priority === "high" ? "Wysoki (high)" : "Zwykły (normal)"}</dd>
-              <dt>Status sprawdzenia</dt>
+              <dd>{result.priority === "high" ? "Wysoki" : "Zwykły"}</dd>
+              <dt>Czy ktoś musi to sprawdzić?</dt>
               <dd>{result.needs_review
-                ? "Wymaga sprawdzenia przez pracownika (needs_review = true)"
-                : "Nie wymaga dodatkowego sprawdzenia (needs_review = false)"}</dd>
+                ? "Tak, przed wysłaniem niech przeczyta to pracownik"
+                : "Nie, szkic nie budzi wątpliwości"}</dd>
             </dl>
             <h4>Szkic odpowiedzi</h4>
             <p className="analysis-draft">{result.draft}</p>

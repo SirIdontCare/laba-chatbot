@@ -1,11 +1,9 @@
 "use client";
 import { useState, useRef, useEffect, type FormEvent } from 'react';
-import Link from 'next/link';
-import ThemeToggle from '../theme-toggle';
-import UserMenu from '../user-menu';
+import AppHeader from '../app-header';
 import type { AccountSummary } from '../../lib/account';
 import type { TravelResult } from '../../lib/travel-dashboard';
-export default function DashboardClient({ account }: { account: AccountSummary }) {
+export default function DashboardClient({ account, isAdmin = false }: { account: AccountSummary; isAdmin?: boolean }) {
   const [compare, setCompare] = useState(false);
   const [secondCity, setSecondCity] = useState('');
   const [city, setCity] = useState('');
@@ -35,7 +33,8 @@ export default function DashboardClient({ account }: { account: AccountSummary }
     finally { active.current = null; setBusy(false); }
   }
   return <main className={`chat dashboard ${compare ? "dashboard--compare" : ""}`}>
-    <header className="chat-header"><div><p className="eyebrow">TWOJA PRZESTRZEŃ PODRÓŻY</p><h1>Asystent podróży</h1><p className="header-description">Pięć źródeł. Jeden plan na wyjazd.</p></div><div className="header-actions"><Link href="/">← Wróć do czatu</Link><ThemeToggle /><UserMenu account={account} /></div></header>
+    <AppHeader account={account} isAdmin={isAdmin} active="/dashboard" eyebrow="TWOJA PRZESTRZEŃ PODRÓŻY" title="Asystent podróży"
+      lead="Pogoda, waluty, święta, opis miejsca i czas lokalny w jednym miejscu." />
     <nav className="mode-switch" aria-label="Tryb podróży">{[false, true].map((value) => <button key={String(value)} type="button" aria-pressed={compare === value} disabled={busy} onClick={() => { setCompare(value); setResult(undefined); setAttempted(false); }}>{value ? 'Porównaj' : 'Jedno miasto'}</button>)}</nav>
     <form className="travel-form" onSubmit={load}>
       <label>Dokąd jedziesz?<input value={city} onChange={(e) => {setCity(e.target.value); setResult(undefined); setAttempted(false);}} required minLength={2} maxLength={120} placeholder="Miasto, np. Lizbona, Portugalia" disabled={busy} /></label>
@@ -50,7 +49,7 @@ export default function DashboardClient({ account }: { account: AccountSummary }
     {limitMessage && <section className="travel-summary"><p className="eyebrow">{compare ? 'REKOMENDACJA AGENTA' : 'PODSUMOWANIE AGENTA'}</p><p role="alert">{limitMessage}</p></section>}
     {attempted && !result && !limitMessage && <div className="travel-grid" aria-busy={busy}>{(compare ? ['Miasto 1', 'Miasto 2'] : ['Miasto']).flatMap((name) => ['Pogoda', 'Waluty', 'Święta', 'Wikipedia', 'Czas'].map((label) => `${name} · ${label}`)).map((title) => <article className="travel-card" key={title}>
       <h2>{title}</h2><span className="card-status" role="status">{busy ? 'Ładuję…' : 'Brak danych'}</span>
-      {!busy && <p>Brak danych — spróbuj odświeżyć</p>}
+      {!busy && <p>Nie udało się pobrać tych danych. Kliknij „Odśwież”, żeby spróbować jeszcze raz.</p>}
     </article>)}</div>}
     {result && <><div className="destination-columns">{result.cities.map((cityResult, cityIndex) => <section key={cityIndex} className="destination-column"><h2>{cityResult.destination} · {cityResult.date}</h2><div className="travel-grid">{cityResult.cards.map((card) => <article key={card.title} className="travel-card">
       <h2>{card.title}</h2><span className="card-status" role="status">{card.error ? 'Brak danych' : 'OK'}</span><p className={card.error ? 'error' : 'travel-value'}>{card.value}</p>

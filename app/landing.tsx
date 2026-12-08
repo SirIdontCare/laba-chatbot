@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { EXAMPLE_QUESTION } from "../lib/example-question";
 import styles from "./landing.module.css";
+import ThemeToggle from "./theme-toggle";
 
 // Strona powitalna dla osób niezalogowanych (adres /). Zwykły tekst i CSS: nie wywołuje
 // modelu, nie czyta bazy i nie ma kodu po stronie przeglądarki. Każde zdanie o agencie
@@ -107,7 +108,10 @@ export default function Landing() {
           <span className={styles.brandMark} aria-hidden="true">✳</span>
           LABA Super Agent
         </Link>
-        <Link href="/login" className={styles.loginLink}>Zaloguj się</Link>
+        <div className={styles.topbarActions}>
+          <ThemeToggle />
+          <Link href="/login" className={styles.loginLink}>Zaloguj się</Link>
+        </div>
       </header>
 
       <main>

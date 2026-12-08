@@ -93,9 +93,9 @@ export default function AuthForm({ configured, initialError, next, initialMode =
   return (
     <main className="chat login">
       <header className="login-header"><span className="brand-mark" aria-hidden="true">✳</span><ThemeToggle /></header>
-      <p className="eyebrow">TWOJA PRZESTRZEŃ AI</p>
+      <p className="eyebrow">NAUKA TWORZENIA Z AI</p>
       <h1>LABA Super Agent</h1>
-      <p className="login-description">Rozmawiaj, odkrywaj i twórz z pomocą AI.</p>
+      <p className="login-description">Zbuduj własną aplikację z AI. Samodzielnie.</p>
       <nav className="mode-switch auth-tabs" aria-label="Logowanie lub rejestracja">
         <button type="button" aria-pressed={!signup} onClick={() => switchMode("login")} disabled={busyAny}>Zaloguj się</button>
         <button type="button" aria-pressed={signup} onClick={() => switchMode("signup")} disabled={busyAny}>Załóż konto</button>
