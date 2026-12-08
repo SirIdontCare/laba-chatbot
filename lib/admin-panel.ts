@@ -17,7 +17,14 @@ import { NotAdminError } from "./security-dashboard";
 
 export { NotAdminError };
 
-export const DASHBOARD_DAYS = 7;
+// Okres przeglądu: 7 albo 30 ostatnich dni (parametr ?okres= w adresie). Inna wartość = 7.
+export const DASHBOARD_PERIODS = [7, 30] as const;
+export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number];
+export const DASHBOARD_DAYS: DashboardPeriod = 7;
+export function dashboardPeriod(raw: unknown): DashboardPeriod {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return DASHBOARD_PERIODS.find((period) => String(period) === value) ?? DASHBOARD_DAYS;
+}
 const PAGE = 1000;
 const MAX_PAGES = 50;
 
@@ -79,11 +86,15 @@ export type DashboardDay = {
   users: number;
   conversations: number | null;
   tokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  calls: number;
   cost: number | null;
   costUnpriced: number;
 };
 
 export type AdminDashboard = {
+  period: DashboardPeriod;
   from: string; to: string; today: string;
   days: DashboardDay[];
   totals: {
@@ -97,10 +108,11 @@ export type AdminDashboard = {
   newAccounts: number | null;
 };
 
-export async function loadAdminDashboard(user: SignedInUser): Promise<AdminDashboard> {
+export async function loadAdminDashboard(user: SignedInUser, requested: unknown = DASHBOARD_DAYS): Promise<AdminDashboard> {
   assertAdmin(user);
+  const period = dashboardPeriod(typeof requested === "number" ? String(requested) : requested);
   const signal = AbortSignal.timeout(15_000);
-  const range = lastWarsawDays();
+  const range = lastWarsawDays(period);
   const auth = authAdmin();
   const [rows, conversations, accounts] = await Promise.all([
     usageRows(range.from, range.to, signal),
@@ -109,21 +121,26 @@ export async function loadAdminDashboard(user: SignedInUser): Promise<AdminDashb
   ]);
 
   const byDay = new Map(range.days.map((day) => [day, {
-    day, users: new Set<string>(), tokens: 0, cost: 0, priced: 0, unpriced: 0,
+    day, users: new Set<string>(), inputTokens: 0, outputTokens: 0, calls: 0, cost: 0, priced: 0, unpriced: 0,
   }]));
   const allUsers = new Set<string>();
-  let inputTokens = 0, outputTokens = 0, cost = 0, priced = 0, unpriced = 0;
+  let inputTokens = 0, outputTokens = 0, calls = 0, cost = 0, priced = 0, unpriced = 0;
   for (const row of rows) {
     const bucket = byDay.get(dayOf(row.created_at));
     if (!bucket) continue;
+    const input = row.input_tokens ?? 0, output = row.output_tokens ?? 0;
     bucket.users.add(row.user_id);
     allUsers.add(row.user_id);
-    bucket.tokens += tokensOf(row);
-    inputTokens += row.input_tokens ?? 0;
-    outputTokens += row.output_tokens ?? 0;
-    const rowCost = estimateCost(row.model, row.input_tokens ?? 0, row.output_tokens ?? 0);
+    bucket.calls++; calls++;
+    bucket.inputTokens += input; bucket.outputTokens += output;
+    inputTokens += input; outputTokens += output;
+    const rowCost = estimateCost(row.model, input, output);
+    // „priced” liczy tylko wycenione wywołania z tokenami: wiersz z zerem tokenów niczego nie wycenia.
     if (rowCost === null) { bucket.unpriced++; unpriced++; }
-    else { bucket.cost += rowCost; bucket.priced++; cost += rowCost; priced++; }
+    else {
+      bucket.cost += rowCost; cost += rowCost;
+      if (input + output > 0) { bucket.priced++; priced++; }
+    }
   }
 
   // Koszt dnia = null („brak danych”), gdy były wywołania z tokenami, ale żadnego nie dało się wycenić.
@@ -132,17 +149,20 @@ export async function loadAdminDashboard(user: SignedInUser): Promise<AdminDashb
     day: bucket.day,
     users: bucket.users.size,
     conversations: conversationsByDay ? conversationsByDay.get(bucket.day) ?? 0 : null,
-    tokens: bucket.tokens,
+    tokens: bucket.inputTokens + bucket.outputTokens,
+    inputTokens: bucket.inputTokens,
+    outputTokens: bucket.outputTokens,
+    calls: bucket.calls,
     cost: bucket.unpriced && !bucket.priced ? null : bucket.cost,
     costUnpriced: bucket.unpriced,
   }));
 
   return {
-    from: range.days[0]!, to: range.today, today: range.today, days,
+    period, from: range.days[0]!, to: range.today, today: range.today, days,
     totals: {
       users: allUsers.size,
       conversations: conversationsByDay ? days.reduce((sum, day) => sum + (day.conversations ?? 0), 0) : null,
-      tokens: inputTokens + outputTokens, inputTokens, outputTokens, calls: rows.length,
+      tokens: inputTokens + outputTokens, inputTokens, outputTokens, calls,
       cost: unpriced && !priced ? null : cost,
       costUnpriced: unpriced,
     },

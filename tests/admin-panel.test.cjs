@@ -9,6 +9,11 @@ const ts = require("typescript");
 require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
 }).outputText, filename);
+// Strony panelu to pliki .tsx (JSX). fileName mówi TypeScriptowi, że to TSX.
+require.extensions[".tsx"] = (module, filename) => module._compile(ts.transpileModule(readFileSync(filename, "utf8"), {
+  fileName: filename,
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+}).outputText, filename);
 const DB = "https://admin-db.test";
 Object.assign(process.env, {
   NODE_ENV: "development", VERCEL: "",
@@ -17,10 +22,10 @@ Object.assign(process.env, {
 });
 const ADMINS = "test@example.com, Other-Admin@example.com";
 process.env.ADMIN_EMAILS = ADMINS;
-const { installFakeAuth, fakeAuthAdmin, testUser, TEST_AUTH_COOKIE, TEST_USER } = require("./fake-auth.cjs");
+const { installFakeAuth, fakeAuthAdmin, fakeAuthState, testUser, TEST_AUTH_COOKIE, TEST_USER } = require("./fake-auth.cjs");
 installFakeAuth({ realRateLimit: true });
 const { POST: accountAction } = require("../app/api/admin/users/route.ts");
-const { loadAdminDashboard, loadAdminUsers, setAccountBlocked, NotAdminError, lastWarsawDays } = require("../lib/admin-panel.ts");
+const { loadAdminDashboard, loadAdminUsers, setAccountBlocked, NotAdminError, lastWarsawDays, dashboardPeriod } = require("../lib/admin-panel.ts");
 const { checkRateLimit } = require("../lib/rate-limit.ts");
 const { estimateCost } = require("../lib/model-prices.ts");
 
@@ -207,4 +212,94 @@ test("cennik: zero tokenów = 0, nieznany model lub kilka modeli w wierszu = nul
   assert.equal(estimateCost("nieznany/model", 1, 0), null);
   assert.equal(estimateCost("a/b, c/d", 1, 1), null);
   assert.ok(estimateCost("openai/text-embedding-3-small", 1_000_000, 0) === 0.02);
+});
+
+test("okres przeglądu: tylko 7 albo 30 dni, każda inna wartość = 7", () => {
+  assert.equal(dashboardPeriod("30"), 30);
+  assert.equal(dashboardPeriod(["30", "7"]), 30);
+  for (const raw of [undefined, "", "7", "31", "30 ", "-1", "365", "30; drop table", ["x"]]) {
+    assert.equal(dashboardPeriod(raw), raw === "7" ? 7 : 7, JSON.stringify(raw));
+  }
+});
+
+test("przegląd 30 dni: kafelki i wykresy z tego samego okresu, tokeny wejściowe i wyjściowe osobno, licznik wywołań bez ceny", async (t) => {
+  const now = new Date().toISOString();
+  installFetch(t, { usage: [
+    { user_id: USER.id, user_email: USER.email, created_at: now, model: "mistralai/mistral-small-3.2-24b-instruct", input_tokens: 900, output_tokens: 100 },
+    { user_id: USER.id, user_email: USER.email, created_at: now, model: "nieznany/model", input_tokens: 50, output_tokens: 5 },
+    { user_id: USER.id, user_email: USER.email, created_at: now, model: null, input_tokens: 0, output_tokens: 0 },
+  ] });
+  const data = await loadAdminDashboard(testUser(), "30");
+  assert.equal(data.period, 30);
+  assert.equal(data.days.length, 30);
+  assert.deepEqual(data.days.map((day) => day.day), lastWarsawDays(30).days);
+  assert.equal(data.from, lastWarsawDays(30).days[0]);
+  assert.deepEqual([data.totals.inputTokens, data.totals.outputTokens, data.totals.tokens, data.totals.calls], [950, 105, 1055, 3]);
+  const today = data.days.at(-1);
+  assert.deepEqual([today.inputTokens, today.outputTokens, today.tokens, today.calls], [950, 105, 1055, 3]);
+  assert.equal(data.totals.costUnpriced, 1, "wiersz bez tokenów nie jest „nieznanym kosztem”");
+  assert.ok(Math.abs(data.totals.cost - (900 * 0.075 + 100 * 0.2) / 1e6) < 1e-12);
+  assert.ok(data.days.slice(0, 29).every((day) => day.tokens === 0 && day.calls === 0 && day.cost === 0));
+});
+
+// Strony panelu wywołane bezpośrednio (tak jak robi to Next.js dla HTML i dla pobrania RSC).
+// Wykresy (komponent przeglądarkowy z Recharts) podmieniamy: tu liczy się tylko, czy dane w ogóle powstały.
+// Tak samo link i komponenty z "use client": w Next.js oddziela je granica klienta, a w gołym Node
+// z warunkiem react-server ich import się nie uda (brak createContext).
+function loadPage(file) {
+  const stub = (path, exports) => {
+    const resolved = require.resolve(path);
+    require.cache[resolved] ??= { id: resolved, filename: resolved, loaded: true, children: [], paths: [], exports };
+  };
+  const component = (name) => Object.assign(() => null, { displayName: name });
+  stub("../app/admin/dashboard/charts.tsx", { default: component("DashboardCharts") });
+  stub("../app/user-menu.tsx", { default: component("UserMenu") });
+  stub("../app/theme-toggle.tsx", { default: component("ThemeToggle") });
+  stub("next/link", { __esModule: true, default: component("Link") });
+  // next/navigation w wersji serwerowej podmienia bundler Next.js; tu bierzemy prawdziwe redirect() z Next.
+  stub("next/navigation", { redirect: require("next/dist/client/components/redirect.js").redirect });
+  return require(file).default;
+}
+
+const PAGES = [
+  ["/admin/dashboard", "../app/admin/dashboard/page.tsx", () => ({ searchParams: Promise.resolve({ okres: "30" }) })],
+  ["/admin/users", "../app/admin/users/page.tsx", () => ({})],
+  ["/admin/security", "../app/admin/security/page.tsx", () => ({})],
+];
+
+test("strony panelu: niezalogowany → logowanie, konto spoza ADMIN_EMAILS → „Brak dostępu”; serwer nie czyta żadnych danych", async (t) => {
+  const state = installFetch(t);
+  try {
+    for (const [path, file, props] of PAGES) {
+      const Page = loadPage(file);
+      fakeAuthState.pageSignedIn = false;
+      await assert.rejects(Page(props()), (error) => String(error?.digest ?? "").includes(`/login?next=${encodeURIComponent(path)}`), path);
+      fakeAuthState.pageSignedIn = true;
+      const page = await withAdmins("admin@example.com", () => Page(props()));
+      assert.match(JSON.stringify(page), /Brak dostępu/, path);
+      assert.doesNotMatch(JSON.stringify(page), /jan@example\.com|tokens|api_usage/, path);
+    }
+    // Jedyny ruch do bazy: wpis „brak dostępu” w security_events przy każdej stronie. Zero odczytów.
+    assert.equal(state.auth.calls.length, 0);
+    assert.deepEqual(state.rest.map((line) => line.split("?")[0]), Array(3).fill(`POST ${DB}/rest/v1/security_events`));
+    assert.deepEqual(state.events.map((event) => event.reason), PAGES.map(([path]) => path));
+  } finally {
+    fakeAuthState.pageSignedIn = false;
+  }
+});
+
+test("strona przeglądu dla administratora: ?okres=30 daje 30 dni, nieznany okres wraca do 7", async (t) => {
+  installFetch(t);
+  const Page = loadPage("../app/admin/dashboard/page.tsx");
+  fakeAuthState.pageSignedIn = true;
+  try {
+    const month = await Page({ searchParams: Promise.resolve({ okres: "30" }) });
+    assert.equal(month.props.children.props.data.period, 30);
+    assert.equal(month.props.children.props.data.days.length, 30);
+    const fallback = await Page({ searchParams: Promise.resolve({ okres: "9999" }) });
+    assert.equal(fallback.props.children.props.data.period, 7);
+    assert.equal(fallback.props.children.props.data.days.length, 7);
+  } finally {
+    fakeAuthState.pageSignedIn = false;
+  }
 });

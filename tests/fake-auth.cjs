@@ -13,7 +13,8 @@ const TEST_AUTH_COOKIE = "sb-test-auth-token=valid";
 // Zapytania trafiają do globalnego fetch, który testy podstawiają.
 const USER_DB_URL = "https://user-db.test";
 const USER_DB_TOKEN = "test-user-access-token";
-const state = { stillSignedIn: true, rateLimit: null, rateLimitCalls: [], usageRecords: [], securityEvents: [] };
+// pageSignedIn: czy strony serwerowe (currentUser) widzą zalogowaną testową osobę.
+const state = { stillSignedIn: true, pageSignedIn: false, rateLimit: null, rateLimitCalls: [], usageRecords: [], securityEvents: [] };
 
 function signedIn(request) {
   const cookies = (request.headers.get("cookie") ?? "").split(/;\s*/);
@@ -72,7 +73,7 @@ function installFakeAuth({ realRateLimit = false } = {}) {
     id: file, filename: file, loaded: true, children: [], paths: [],
     exports: {
       requestUser: async (request) => (signedIn(request) ? user : null),
-      currentUser: async () => null,
+      currentUser: async () => (state.pageSignedIn ? user : null),
       createRouteClient: async () => null,
     },
   };
